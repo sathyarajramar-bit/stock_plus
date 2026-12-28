@@ -1,0 +1,228 @@
+<a class="back" routerLink="/stocks">
+  <mat-icon aria-hidden="true">arrow_back</mat-icon>
+  All stocks
+</a>
+
+@if (stockLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading stock" />
+} @else if (notFound()) {
+  <section class="panel state">
+    <mat-icon aria-hidden="true">search_off</mat-icon>
+    <p>There is no stock with the symbol “{{ symbol() }}”.</p>
+    <a matButton="outlined" routerLink="/stocks">Browse all stocks</a>
+  </section>
+} @else if (stockError()) {
+  <section class="panel state" role="alert">
+    <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+    <p>{{ stockError() }}</p>
+    <button matButton="outlined" (click)="retryStock()">Try again</button>
+  </section>
+} @else if (stock(); as s) {
+  <header class="page-header page-header--with-badge">
+    <div>
+      <h1>{{ s.symbol }}</h1>
+      <p>{{ s.name }}</p>
+      <p class="facts">
+        {{ s.exchange }}
+        @if (s.sector) {
+          · {{ s.sector }}
+        }
+        @if (s.series) {
+          · Series {{ s.series }}
+        }
+        @if (s.isin) {
+          · ISIN {{ s.isin }}
+        }
+        @if (!s.active) {
+          · No longer listed
+        }
+      </p>
+    </div>
+    <div class="header-side">
+      @if (sampleData()) {
+        <sp-sample-data-badge />
+      }
+      @if (s.active) {
+        <sp-watchlist-menu [symbol]="s.symbol" />
+      }
+    </div>
+  </header>
+
+  @if (s.quote; as q) {
+    <section class="panel quote">
+      <div class="quote__headline">
+        <span class="quote__price tabular">{{ rupees(q.close) }}</span>
+        @if (q.change !== null) {
+          <span class="quote__change delta tabular" [attr.data-direction]="dir(q.change)">
+            {{ change(q.change) }} ({{ changePercent(q.changePercent) }})
+          </span>
+        }
+        <span class="quote__asof">Close on {{ date(q.tradeDate) }}</span>
+      </div>
+
+      <dl class="stats tabular">
+        <div>
+          <dt>Open</dt>
+          <dd>{{ price(q.open) }}</dd>
+        </div>
+        <div>
+          <dt>High</dt>
+          <dd>{{ price(q.high) }}</dd>
+        </div>
+        <div>
+          <dt>Low</dt>
+          <dd>{{ price(q.low) }}</dd>
+        </div>
+        <div>
+          <dt>Previous close</dt>
+          <dd>{{ price(q.previousClose) }}</dd>
+        </div>
+        <div>
+          <dt>Volume</dt>
+          <dd>{{ volumeCompact(q.volume) }}</dd>
+        </div>
+        <div>
+          <dt>52-week high</dt>
+          <dd>{{ price(s.high52Week) }}</dd>
+        </div>
+        <div>
+          <dt>52-week low</dt>
+          <dd>{{ price(s.low52Week) }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="panel chart-panel" aria-labelledby="chart-title">
+      <div class="panel__head">
+        <h2 id="chart-title">Daily prices</h2>
+        <mat-button-toggle-group
+          [value]="rangeMonths()"
+          (change)="selectRange($event.value)"
+          hideSingleSelectionIndicator
+          aria-label="Period shown"
+        >
+          @for (range of ranges; track range.months) {
+            <mat-button-toggle [value]="range.months" [attr.aria-label]="range.name">{{ range.label }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      </div>
+
+      <div class="progress">
+        @if (historyLoading()) {
+          <mat-progress-bar mode="indeterminate" aria-label="Loading prices" />
+        }
+      </div>
+
+      @if (historyError()) {
+        <div class="state" role="alert">
+          <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+          <p>{{ historyError() }}</p>
+          <button matButton="outlined" (click)="retryHistory()">Try again</button>
+        </div>
+      } @else if (history() && candles().length === 0) {
+        <div class="state">
+          <mat-icon aria-hidden="true">show_chart</mat-icon>
+          <p>No prices are stored for this period.</p>
+        </div>
+      } @else {
+        <div class="chart-panel__body">
+          <sp-price-chart
+            [candles]="candles()"
+            [indicators]="indicatorPoints()"
+            [patterns]="chartPatterns()"
+            [label]="s.symbol"
+          />
+        </div>
+      }
+    </section>
+
+    @if (score(); as latestScore) {
+      <section class="panel" aria-labelledby="score-title">
+        <sp-score-card [score]="latestScore" />
+      </section>
+    }
+
+    @if (latestIndicators(); as latest) {
+      <section class="panel" aria-labelledby="indicators-title">
+        <sp-indicator-summary [latest]="latest" />
+      </section>
+    }
+
+    @if (patterns(); as found) {
+      <section class="panel" aria-labelledby="patterns-title">
+        <sp-pattern-list [patterns]="found" />
+      </section>
+    }
+
+    <sp-stock-analysis-list [symbol]="s.symbol" />
+
+    @if (candles().length > 0) {
+      <section class="panel" aria-labelledby="history-title">
+        <div class="panel__head">
+          <h2 id="history-title">Price history</h2>
+          <span class="panel__note">{{ date(history()?.from) }} to {{ date(history()?.to) }} · prices in ₹</span>
+        </div>
+
+        <div class="table-scroll">
+          <table mat-table [dataSource]="historyPageRows()" aria-labelledby="history-title">
+            <ng-container matColumnDef="date">
+              <th mat-header-cell *matHeaderCellDef>Date</th>
+              <td mat-cell *matCellDef="let row" class="tabular">{{ date(row.date) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="open">
+              <th mat-header-cell *matHeaderCellDef class="number">Open</th>
+              <td mat-cell *matCellDef="let row" class="number tabular">{{ price(row.open) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="high">
+              <th mat-header-cell *matHeaderCellDef class="number">High</th>
+              <td mat-cell *matCellDef="let row" class="number tabular">{{ price(row.high) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="low">
+              <th mat-header-cell *matHeaderCellDef class="number">Low</th>
+              <td mat-cell *matCellDef="let row" class="number tabular">{{ price(row.low) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="close">
+              <th mat-header-cell *matHeaderCellDef class="number">Close</th>
+              <td mat-cell *matCellDef="let row" class="number tabular">{{ price(row.close) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="changePercent">
+              <th mat-header-cell *matHeaderCellDef class="number">Change %</th>
+              <td mat-cell *matCellDef="let row" class="number tabular">
+                <span class="delta" [attr.data-direction]="dir(row.changePercent)">
+                  {{ changePercent(row.changePercent) }}
+                </span>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="volume">
+              <th mat-header-cell *matHeaderCellDef class="number">Volume</th>
+              <td mat-cell *matCellDef="let row" class="number tabular">{{ volume(row.volume) }}</td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="historyColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: historyColumns"></tr>
+          </table>
+        </div>
+
+        <mat-paginator
+          [length]="historyTotal()"
+          [pageIndex]="historyPage()"
+          [pageSize]="historyPageSize"
+          hidePageSize
+          showFirstLastButtons
+          aria-label="Price history pages"
+          (page)="onHistoryPage($event)"
+        />
+      </section>
+    }
+
+    <p class="footnote">
+      Prices are end-of-day figures and are not adjusted for splits, bonuses or dividends. StockPulse is a research
+      tool; nothing here is a recommendation to buy or sell.
+    </p>
+  } @else {
+    <section class="panel state">
+      <mat-icon aria-hidden="true">database</mat-icon>
+      <p>No prices have been loaded for this stock yet.</p>
+    </section>
+  }
+}

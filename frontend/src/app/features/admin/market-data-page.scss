@@ -1,0 +1,111 @@
+@use '../../shared/styles/data-panel';
+
+.panel {
+  margin-bottom: 16px;
+}
+
+.panel__head {
+  padding: 14px 16px 10px;
+}
+
+h2 {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+}
+
+.provider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 16px;
+}
+
+.provider__name {
+  margin: 6px 0 2px;
+  font: var(--mat-sys-title-small);
+}
+
+.provider__note {
+  max-width: 44ch;
+  margin: 4px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.provider__action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+table {
+  min-width: 980px;
+}
+
+td.nowrap {
+  white-space: nowrap;
+}
+
+.sub {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+// The icon and the word carry the state; the colour repeats it.
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  &[data-status='SUCCESS'] mat-icon {
+    color: var(--sp-gain);
+  }
+
+  &[data-status='PARTIAL'] mat-icon {
+    color: var(--sp-notice-text);
+  }
+
+  &[data-status='FAILED'] mat-icon {
+    color: var(--mat-sys-error);
+  }
+
+  &[data-status='RUNNING'] mat-icon {
+    color: var(--mat-sys-primary);
+    animation: spin 1.4s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status[data-status='RUNNING'] mat-icon {
+    animation: none;
+  }
+}
+
+td.issues {
+  min-width: 200px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+
+  span {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+}

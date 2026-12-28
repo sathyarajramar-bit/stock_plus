@@ -1,0 +1,157 @@
+@use '../../shared/styles/data-panel';
+@use '../../shared/styles/plain-table';
+
+.panel {
+  margin-bottom: 16px;
+}
+
+.panel__head {
+  padding: 14px 16px 10px;
+
+  h2 {
+    margin: 0;
+    font: var(--mat-sys-title-medium);
+  }
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.tile {
+  margin: 0;
+  padding: 14px 16px;
+
+  h2 {
+    margin: 0;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-large);
+  }
+}
+
+.tile__value {
+  margin: 6px 0 0;
+  font: var(--mat-sys-headline-small);
+  font-weight: 600;
+}
+
+.tile__note {
+  margin: 6px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.allocation {
+  min-width: 150px;
+  white-space: nowrap;
+}
+
+// How much of the portfolio's value the holding is. One measure, one colour.
+.allocation__track {
+  display: inline-block;
+  width: 80px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 4px;
+  background: var(--mat-sys-surface-container-highest);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.allocation__bar {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--mat-sys-primary);
+}
+
+.closed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.closed__label {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.trade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 4px 16px 0;
+}
+
+.trade__type {
+  align-self: center;
+}
+
+.field {
+  flex: 1 1 170px;
+  max-width: 220px;
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.field--stock {
+  flex-basis: 220px;
+  max-width: 280px;
+}
+
+.field--number {
+  flex-basis: 140px;
+  max-width: 180px;
+}
+
+.field--note {
+  flex: 2 1 240px;
+  max-width: 420px;
+}
+
+.field__error,
+.trade__error {
+  margin: 4px 0 0;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-small);
+}
+
+.trade__submit {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.trade__amount {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.trade__error {
+  margin: 8px 16px 0;
+}
+
+.trade__hint {
+  margin: 8px 16px 14px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.trade-note {
+  max-width: 260px;
+  overflow-wrap: anywhere;
+}
+
+.confirm {
+  margin-right: 4px;
+}

@@ -1,0 +1,371 @@
+<header class="page-header page-header--with-badge">
+  <div>
+    <h1>Portfolio</h1>
+    <p>A record of your own trades, valued at the latest stored closing prices.</p>
+  </div>
+  @if (portfolio()?.sampleData) {
+    <sp-sample-data-badge />
+  }
+</header>
+
+@if (listError()) {
+  <section class="panel state" role="alert">
+    <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+    <p>{{ listError() }}</p>
+    <button matButton="outlined" (click)="loadPortfolios()">Try again</button>
+  </section>
+} @else if (portfolios() === null) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading portfolios" />
+} @else {
+  <section class="panel">
+    <div class="toolbar">
+      <sp-collection-bar
+        title="Portfolio"
+        noun="portfolio"
+        deleteWarning="Its trades are deleted with it."
+        [items]="portfolios() ?? []"
+        [selectedId]="selectedId()"
+        [busy]="saving()"
+        [error]="barError()"
+        (selected)="select($event)"
+        (created)="create($event)"
+        (renamed)="rename($event)"
+        (removed)="remove()"
+        (opened)="barError.set('')"
+      />
+    </div>
+    <div class="progress">
+      @if (loading() || saving()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Working" />
+      }
+    </div>
+    @if (portfolios()?.length === 0) {
+      <div class="state">
+        <mat-icon aria-hidden="true">account_balance_wallet</mat-icon>
+        <p>You have no portfolio yet.</p>
+        <p class="state__hint">Create one, then record the purchases and sales you made.</p>
+      </div>
+    } @else if (errorMessage()) {
+      <div class="state" role="alert">
+        <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+        <p>{{ errorMessage() }}</p>
+        <button matButton="outlined" (click)="loadPortfolio()">Try again</button>
+      </div>
+    }
+  </section>
+
+  @if (portfolio(); as p) {
+    <section class="tiles" aria-label="Totals">
+      <div class="panel tile">
+        <h2>Market value</h2>
+        <p class="tile__value tabular">{{ rupees(p.summary.marketValue) }}</p>
+        <p class="tile__note">
+          @if (p.priceDate) {
+            At the close of {{ date(p.priceDate) }}
+          } @else {
+            Nothing to value yet
+          }
+          @if (p.summary.holdingsWithoutPrice) {
+            · {{ p.summary.holdingsWithoutPrice }} without a price left out
+          }
+        </p>
+      </div>
+      <div class="panel tile">
+        <h2>Invested</h2>
+        <p class="tile__value tabular">{{ rupees(p.summary.investedAmount) }}</p>
+        <p class="tile__note">Cost of the shares held, charges included</p>
+      </div>
+      <div class="panel tile">
+        <h2>Unrealised profit or loss</h2>
+        <p class="tile__value tabular delta" [attr.data-direction]="dir(p.summary.unrealizedPnl)">
+          {{ signed(p.summary.unrealizedPnl) }}
+        </p>
+        <p class="tile__note tabular">
+          @if (p.summary.unrealizedPnlPercent !== null && p.summary.unrealizedPnlPercent !== undefined) {
+            {{ percent(p.summary.unrealizedPnlPercent) }} of the cost ·
+          }
+          {{ signed(p.summary.dayChange) }} since the previous close
+        </p>
+      </div>
+      <div class="panel tile">
+        <h2>Realised profit or loss</h2>
+        <p class="tile__value tabular delta" [attr.data-direction]="dir(p.summary.realizedPnl)">
+          {{ signed(p.summary.realizedPnl) }}
+        </p>
+        <p class="tile__note tabular">From sales, after charges · {{ rupees(p.summary.chargesPaid) }} charges in all</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="holdings-title">
+      <div class="panel__head">
+        <h2 id="holdings-title">Holdings</h2>
+      </div>
+      @if (p.holdings.length === 0) {
+        <p class="empty">No shares are held. Record a purchase below.</p>
+      } @else {
+        <div class="table-scroll">
+          <table class="plain">
+            <thead>
+              <tr>
+                <th scope="col">Stock</th>
+                <th scope="col" class="number">Shares</th>
+                <th scope="col" class="number">Average cost (₹)</th>
+                <th scope="col" class="number">Close (₹)</th>
+                <th scope="col" class="number">Value (₹)</th>
+                <th scope="col" class="number">Unrealised (₹)</th>
+                <th scope="col" class="number">Day (₹)</th>
+                <th scope="col">Share of portfolio</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (h of p.holdings; track h.symbol) {
+                <tr>
+                  <th scope="row">
+                    <a class="stock-link" [routerLink]="['/stocks', h.symbol]">{{ h.symbol }}</a>
+                    <span class="sub">{{ h.name }}</span>
+                  </th>
+                  <td class="number tabular">{{ whole(h.quantity) }}</td>
+                  <td class="number tabular">
+                    {{ price(h.averageCost) }}
+                    <span class="sub">{{ price(h.investedAmount) }} in all</span>
+                  </td>
+                  <td class="number tabular">{{ price(h.close) }}</td>
+                  <td class="number tabular">{{ price(h.marketValue) }}</td>
+                  <td class="number tabular">
+                    <span class="delta" [attr.data-direction]="dir(h.unrealizedPnl)">{{ signed(h.unrealizedPnl) }}</span>
+                    <span class="sub">{{ percent(h.unrealizedPnlPercent) }}</span>
+                  </td>
+                  <td class="number tabular">
+                    <span class="delta" [attr.data-direction]="dir(h.dayChange)">{{ signed(h.dayChange) }}</span>
+                  </td>
+                  <td class="allocation">
+                    @if (h.allocationPercent !== null && h.allocationPercent !== undefined) {
+                      <span class="allocation__track" aria-hidden="true">
+                        <span class="allocation__bar" [style.width.%]="h.allocationPercent"></span>
+                      </span>
+                      <span class="tabular">{{ price(h.allocationPercent) }}%</span>
+                    } @else {
+                      <span class="sub">No price</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (p.closedPositions.length) {
+        <p class="closed tabular">
+          <span class="closed__label">Sold completely:</span>
+          @for (c of p.closedPositions; track c.symbol; let last = $last) {
+            <span>
+              <a class="stock-link" [routerLink]="['/stocks', c.symbol]">{{ c.symbol }}</a>
+              <span class="delta" [attr.data-direction]="dir(c.realizedPnl)"> {{ signed(c.realizedPnl) }}</span
+              >{{ last ? '' : ',' }}
+            </span>
+          }
+        </p>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="trade-title">
+      <div class="panel__head">
+        <h2 id="trade-title">Record a trade</h2>
+      </div>
+      <form class="trade" (submit)="recordTrade($event)" novalidate>
+        <mat-button-toggle-group
+          class="trade__type"
+          aria-label="Kind of trade"
+          hideSingleSelectionIndicator
+          [value]="draft().type"
+          (change)="set('type', $event.value)"
+        >
+          <mat-button-toggle value="BUY">Purchase</mat-button-toggle>
+          <mat-button-toggle value="SELL">Sale</mat-button-toggle>
+        </mat-button-toggle-group>
+
+        <div class="field field--stock">
+          <sp-stock-picker
+            [symbol]="draft().symbol"
+            (symbolChange)="set('symbol', $event)"
+            [disabled]="saving()"
+          />
+          @if (problem('symbol')) {
+            <p class="field__error">{{ problem('symbol') }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Day of the trade</mat-label>
+            <input
+              matInput
+              type="date"
+              [max]="today"
+              [value]="draft().tradeDate"
+              (input)="set('tradeDate', $any($event.target).value)"
+            />
+          </mat-form-field>
+          @if (problem('tradeDate')) {
+            <p class="field__error">{{ problem('tradeDate') }}</p>
+          }
+        </div>
+
+        <div class="field field--number">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Shares</mat-label>
+            <input
+              matInput
+              inputmode="numeric"
+              autocomplete="off"
+              [value]="draft().quantity"
+              (input)="set('quantity', $any($event.target).value)"
+            />
+          </mat-form-field>
+          @if (problem('quantity')) {
+            <p class="field__error">{{ problem('quantity') }}</p>
+          }
+        </div>
+
+        <div class="field field--number">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Price per share (₹)</mat-label>
+            <input
+              matInput
+              inputmode="decimal"
+              autocomplete="off"
+              [value]="draft().price"
+              (input)="set('price', $any($event.target).value)"
+            />
+          </mat-form-field>
+          @if (problem('price')) {
+            <p class="field__error">{{ problem('price') }}</p>
+          }
+        </div>
+
+        <div class="field field--number">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Charges (₹)</mat-label>
+            <input
+              matInput
+              inputmode="decimal"
+              autocomplete="off"
+              [value]="draft().charges"
+              (input)="set('charges', $any($event.target).value)"
+            />
+          </mat-form-field>
+          @if (problem('charges')) {
+            <p class="field__error">{{ problem('charges') }}</p>
+          }
+        </div>
+
+        <div class="field field--note">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Note (optional)</mat-label>
+            <input matInput maxlength="500" [value]="draft().note" (input)="set('note', $any($event.target).value)" />
+          </mat-form-field>
+        </div>
+
+        <div class="trade__submit">
+          <button matButton="filled" type="submit" [disabled]="saving()">
+            Record {{ draft().type === 'BUY' ? 'purchase' : 'sale' }}
+          </button>
+          @if (amount() !== null) {
+            <span class="trade__amount tabular">Amount {{ rupees(amount()) }}, before charges</span>
+          }
+        </div>
+      </form>
+      @if (tradeError()) {
+        <p class="trade__error" role="alert">{{ tradeError() }}</p>
+      }
+      <p class="trade__hint">
+        Charges are optional: the brokerage, taxes and fees of the trade as one amount. Shares you do not hold cannot be
+        sold.
+      </p>
+    </section>
+
+    <section class="panel" aria-labelledby="trades-title">
+      <div class="panel__head">
+        <h2 id="trades-title">Trades</h2>
+      </div>
+      @if (tradesError()) {
+        <div class="state" role="alert">
+          <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+          <p>{{ tradesError() }}</p>
+          <button matButton="outlined" (click)="loadTrades()">Try again</button>
+        </div>
+      } @else if (trades(); as page) {
+        @if (page.items.length === 0) {
+          <p class="empty">No trades recorded yet.</p>
+        } @else {
+          <div class="table-scroll">
+            <table class="plain">
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  <th scope="col">Trade</th>
+                  <th scope="col">Stock</th>
+                  <th scope="col" class="number">Shares</th>
+                  <th scope="col" class="number">Price (₹)</th>
+                  <th scope="col" class="number">Amount (₹)</th>
+                  <th scope="col" class="number">Charges (₹)</th>
+                  <th scope="col">Note</th>
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (t of page.items; track t.id) {
+                  <tr>
+                    <td class="nowrap">{{ date(t.tradeDate) }}</td>
+                    <td>{{ t.type === 'BUY' ? 'Purchase' : 'Sale' }}</td>
+                    <th scope="row">
+                      <a class="stock-link" [routerLink]="['/stocks', t.symbol]">{{ t.symbol }}</a>
+                    </th>
+                    <td class="number tabular">{{ whole(t.quantity) }}</td>
+                    <td class="number tabular">{{ price(t.price) }}</td>
+                    <td class="number tabular">{{ price(t.amount) }}</td>
+                    <td class="number tabular">{{ price(t.charges) }}</td>
+                    <td class="trade-note">{{ t.note || '—' }}</td>
+                    <td class="nowrap">
+                      @if (removing() === t.id) {
+                        <span class="confirm">Remove?</span>
+                        <button matButton [disabled]="saving()" (click)="removeTrade(t)">Remove</button>
+                        <button matButton (click)="removing.set(null)">Keep</button>
+                      } @else {
+                        <button
+                          matIconButton
+                          class="small"
+                          [attr.aria-label]="'Remove the trade of ' + t.symbol + ' on ' + date(t.tradeDate)"
+                          matTooltip="Remove"
+                          (click)="removing.set(t.id)"
+                        >
+                          <mat-icon>delete</mat-icon>
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (page.meta.totalElements > pageSize) {
+            <mat-paginator
+              [length]="page.meta.totalElements"
+              [pageIndex]="page.meta.page"
+              [pageSize]="pageSize"
+              hidePageSize
+              showFirstLastButtons
+              aria-label="Pages of trades"
+              (page)="changeTradesPage($event)"
+            />
+          }
+        }
+      }
+    </section>
+  }
+
+  <p class="footnote">
+    These figures follow from the trades you recorded, by the average cost method, and from end-of-day prices. They
+    are not connected to a broker, are not checked against a broker’s statement, and are not tax advice.
+  </p>
+}

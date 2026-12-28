@@ -1,0 +1,183 @@
+<header class="page-header page-header--with-badge">
+  <div>
+    <h1>Research scores</h1>
+    <p>
+      NSE stocks rated from 0 to 100 by the technical conditions their daily prices met@if (ranking()?.tradeDate) {
+        on {{ date(ranking()?.tradeDate) }}}.
+    </p>
+  </div>
+  @if (sampleData()) {
+    <sp-sample-data-badge />
+  }
+</header>
+
+<section class="panel">
+  <div class="toolbar">
+    <mat-button-toggle-group
+      [value]="classification()"
+      (change)="selectClassification($event.value)"
+      hideSingleSelectionIndicator
+      aria-label="Classification"
+    >
+      <mat-button-toggle value="">All <span class="count tabular">{{ allCount() }}</span></mat-button-toggle>
+      @for (each of classifications; track each) {
+        <mat-button-toggle [value]="each">
+          {{ view(each).label }} <span class="count tabular">{{ count(each) }}</span>
+        </mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
+
+  <div class="progress">
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading scores" />
+    }
+  </div>
+
+  @if (errorMessage()) {
+    <div class="state" role="alert">
+      <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+      <p>{{ errorMessage() }}</p>
+      <button matButton="outlined" (click)="retry()">Try again</button>
+    </div>
+  } @else if (ranking() && !ranking()?.tradeDate) {
+    <div class="state">
+      <mat-icon aria-hidden="true">leaderboard</mat-icon>
+      <p>No stock has a score yet.</p>
+      <p class="state__hint">Scores are calculated after each market data sync.</p>
+    </div>
+  } @else if (ranking() && total() === 0) {
+    <div class="state">
+      <mat-icon aria-hidden="true">search_off</mat-icon>
+      <p>No stock has this classification on {{ date(ranking()?.tradeDate) }}.</p>
+      <button matButton="outlined" (click)="selectClassification('')">Show all</button>
+    </div>
+  } @else {
+    <div class="table-scroll">
+      <table mat-table [dataSource]="rows()" multiTemplateDataRows aria-label="Scores, highest first">
+        <ng-container matColumnDef="rank">
+          <th mat-header-cell *matHeaderCellDef class="number">#</th>
+          <td mat-cell *matCellDef="let row; let i = dataIndex" class="number tabular">{{ rank(i) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="stock">
+          <th mat-header-cell *matHeaderCellDef>Stock</th>
+          <td mat-cell *matCellDef="let row">
+            <a class="stock-link" [routerLink]="['/stocks', row.symbol]">{{ row.symbol }}</a>
+            <span class="sub">{{ row.stockName }}@if (row.sector) { · {{ row.sector }}}</span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="score">
+          <th mat-header-cell *matHeaderCellDef>Score</th>
+          <td mat-cell *matCellDef="let row">
+            <div class="score">
+              <span class="score__value tabular">{{ format(row.score) }}</span>
+              <span class="meter" aria-hidden="true"><span [style.width.%]="row.score"></span></span>
+            </div>
+            @if (row.coveragePercent < 100) {
+              <span class="sub">from {{ row.coveragePercent }}% of the weight</span>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="classification">
+          <th mat-header-cell *matHeaderCellDef>Research classification</th>
+          <td mat-cell *matCellDef="let row" class="nowrap">
+            <span class="classification">
+              <mat-icon aria-hidden="true">{{ view(row.classification).icon }}</mat-icon>
+              {{ view(row.classification).label }}
+            </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="details">
+          <th mat-header-cell *matHeaderCellDef><span class="visually-hidden">Components</span></th>
+          <td mat-cell *matCellDef="let row" class="number">
+            <button
+              matButton
+              [attr.aria-expanded]="expanded() === row.symbol"
+              [attr.aria-label]="'Components of the score of ' + row.symbol"
+              (click)="toggle(row)"
+            >
+              {{ expanded() === row.symbol ? 'Hide' : 'Why' }}
+              <mat-icon iconPositionEnd aria-hidden="true">
+                {{ expanded() === row.symbol ? 'expand_less' : 'expand_more' }}
+              </mat-icon>
+            </button>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="breakdown">
+          <td mat-cell *matCellDef="let row" [attr.colspan]="columns.length" class="breakdown">
+            @if (expanded() === row.symbol) {
+              <sp-score-breakdown [components]="row.components" />
+            }
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: breakdownColumns"
+          class="breakdown-row"
+          [class.breakdown-row--open]="expanded() === row.symbol"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="columns.length">Loading…</td>
+        </tr>
+      </table>
+    </div>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="pageIndex()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="pageSizes"
+      showFirstLastButtons
+      aria-label="Score pages"
+      (page)="onPage($event)"
+    />
+  }
+</section>
+
+@if (profile(); as p) {
+  <section class="panel method" id="method" aria-labelledby="method-title">
+    <h2 id="method-title">How the score is calculated</h2>
+    <p class="method__intro">
+      Each component below is rated from 0 to 100 points by a fixed rule. The score is the average of those points,
+      weighted as shown. A component whose data is not stored for a day is left out of the average; a stock gets a
+      score only when the components that could be rated carry at least {{ p.minCoveragePercent }}% of the total
+      weight. Only prices up to the scored day are used.
+    </p>
+
+    <dl class="ranges">
+      @for (range of ranges(); track range.label) {
+        <div>
+          <dt>{{ range.label }}</dt>
+          <dd class="tabular">{{ range.range }}</dd>
+        </div>
+      }
+    </dl>
+
+    <dl class="rules">
+      @for (component of p.components; track component.component) {
+        <div class="rule">
+          <dt>
+            <span class="name">{{ component.label }}</span>
+            <span class="weight tabular">
+              @if (component.weight > 0) {
+                weight {{ component.weight }} of {{ totalWeight() }}
+              } @else {
+                not counted
+              }
+            </span>
+          </dt>
+          <dd>{{ component.description }}</dd>
+          <dd class="rule__text">{{ component.rule }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+}
+
+<p class="footnote">
+  A score counts technical conditions met by past prices; “candidate” means a candidate for further research. Scores
+  and classifications are not forecasts, and nothing here is a recommendation to buy or sell.
+</p>

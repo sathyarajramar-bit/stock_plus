@@ -1,0 +1,84 @@
+# Two ways to use this file.
+#
+#   docker compose up -d postgres
+#       Only the database, for running the backend and the frontend from source.
+#       (Without Docker, `mvn spring-boot:test-run` in backend/ starts a database of its own.)
+#
+#   docker compose --profile app up -d --build
+#       The whole application: database, Redis, API and web app, at http://localhost:${WEB_PORT:-8088}.
+#
+# Settings come from a file named .env beside this one; see .env.example.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: stockpulse
+      POSTGRES_USER: stockpulse
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - stockpulse-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stockpulse -d stockpulse"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    profiles: ["app"]
+    image: redis:8-alpine
+    # A cache only: nothing in it needs to survive a restart, and it may drop entries when full.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    profiles: ["app"]
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/stockpulse
+      DB_USERNAME: stockpulse
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CACHE_STORE: redis
+      REDIS_HOST: redis
+      REDIS_HEALTH: "true"
+      # nginx is in front: take the client's address and the scheme from its headers.
+      FORWARD_HEADERS_STRATEGY: native
+      # The refresh cookie needs HTTPS. Set to false only to try the stack over plain HTTP
+      # on a host other than localhost.
+      REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-true}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
+      MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-mock}
+      MARKET_DATA_SYNC_ON_STARTUP: ${MARKET_DATA_SYNC_ON_STARTUP:-true}
+      BHAVCOPY_DIR: /data/bhavcopy
+      BHAVCOPY_SYMBOLS: ${BHAVCOPY_SYMBOLS:-}
+    volumes:
+      # End-of-day files for the "bhavcopy" provider; unused with the sample data provider.
+      - ${BHAVCOPY_HOST_DIR:-./data/bhavcopy}:/data/bhavcopy:ro
+    restart: unless-stopped
+
+  frontend:
+    profiles: ["app"]
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_PORT:-8088}:80"
+    restart: unless-stopped
+
+volumes:
+  stockpulse-db:

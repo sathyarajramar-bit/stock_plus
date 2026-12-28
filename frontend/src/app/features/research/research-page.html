@@ -1,0 +1,198 @@
+<header class="page-header page-header--with-badge">
+  <div>
+    <h1>Research watchlist</h1>
+    <p>The stocks each strategy singled out for a closer look, from the daily analysis after the market closes.</p>
+  </div>
+  @if (watchlist()?.sampleData) {
+    <sp-sample-data-badge />
+  }
+</header>
+
+@if (strategiesError()) {
+  <section class="panel state" role="alert">
+    <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+    <p>{{ strategiesError() }}</p>
+    <button matButton="outlined" (click)="loadStrategies()">Try again</button>
+  </section>
+} @else if (strategies() === null) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading strategies" />
+} @else if (strategies()?.length === 0) {
+  <section class="panel state">
+    <mat-icon aria-hidden="true">playlist_remove</mat-icon>
+    <p>No strategy is switched on.</p>
+    <p class="state__hint">An administrator switches strategies on under Analysis.</p>
+  </section>
+} @else {
+  <section class="panel">
+    <div class="toolbar">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="strategy-select">
+        <mat-label>Strategy</mat-label>
+        <mat-select [value]="strategyId()" (selectionChange)="selectStrategy($event.value)">
+          @for (each of strategies(); track each.id) {
+            <mat-option [value]="each.id">{{ each.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (strategy(); as s) {
+        <div class="strategy">
+          @if (s.description) {
+            <p>{{ s.description }}</p>
+          }
+          <p class="strategy__rule">{{ rule() }}</p>
+        </div>
+      }
+    </div>
+
+    <div class="progress">
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading the watchlist" />
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <div class="state" role="alert">
+        <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+        <p>{{ errorMessage() }}</p>
+        <button matButton="outlined" (click)="retry()">Try again</button>
+      </div>
+    } @else if (watchlist(); as w) {
+      @if (!w.tradeDate) {
+        <div class="state">
+          <mat-icon aria-hidden="true">event_busy</mat-icon>
+          <p>This strategy has not been analysed yet.</p>
+          <p class="state__hint">The analysis runs after each market data sync.</p>
+        </div>
+      } @else {
+        <div class="summary">
+          <h2>{{ date(w.tradeDate) }}</h2>
+          <p class="tabular">
+            {{ w.stocksAnalysed }} stocks analysed · {{ w.stocksMeetingConditions }} met the conditions ·
+            {{ w.entries.length }} on the list
+          </p>
+          @if (asOf()) {
+            <button matButton (click)="showLatest()">Show the latest day</button>
+          }
+        </div>
+
+        @if (w.entries.length === 0) {
+          <div class="state">
+            <mat-icon aria-hidden="true">playlist_remove</mat-icon>
+            <p>No stock qualified on this day.</p>
+            <p class="state__hint">An empty list is a result too: nothing met this strategy’s rule.</p>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table mat-table [dataSource]="entries()" aria-label="Research watchlist">
+              <ng-container matColumnDef="rank">
+                <th mat-header-cell *matHeaderCellDef class="number">#</th>
+                <td mat-cell *matCellDef="let row" class="number tabular">{{ row.rank }}</td>
+              </ng-container>
+              <ng-container matColumnDef="stock">
+                <th mat-header-cell *matHeaderCellDef>Stock</th>
+                <td mat-cell *matCellDef="let row">
+                  <a class="stock-link" [routerLink]="['/stocks', row.symbol]">{{ row.symbol }}</a>
+                  <span class="sub">{{ row.stockName }}@if (row.sector) { · {{ row.sector }}}</span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="close">
+                <th mat-header-cell *matHeaderCellDef class="number">Close (₹)</th>
+                <td mat-cell *matCellDef="let row" class="number tabular">{{ price(row.close) }}</td>
+              </ng-container>
+              <ng-container matColumnDef="score">
+                <th mat-header-cell *matHeaderCellDef>Research score</th>
+                <td mat-cell *matCellDef="let row" class="nowrap">
+                  @if (row.classification) {
+                    <span class="score tabular">{{ score(row.score) }}</span>
+                    <span class="sub classification">
+                      <mat-icon aria-hidden="true">{{ view(row.classification).icon }}</mat-icon>
+                      {{ view(row.classification).label }}
+                    </span>
+                  } @else {
+                    <span class="sub">No score</span>
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="reasons">
+                <th mat-header-cell *matHeaderCellDef>Conditions met</th>
+                <td mat-cell *matCellDef="let row" class="reasons">
+                  @if (row.reasons.length) {
+                    <ul>
+                      @for (reason of row.reasons; track reason) {
+                        <li>{{ reason }}</li>
+                      }
+                    </ul>
+                  } @else {
+                    Selected by score; this strategy has no conditions.
+                  }
+                </td>
+              </ng-container>
+
+              <tr mat-header-row *matHeaderRowDef="columns"></tr>
+              <tr mat-row *matRowDef="let row; columns: columns"></tr>
+            </table>
+          </div>
+        }
+      }
+    }
+  </section>
+
+  @if (days().length) {
+    <section class="panel" aria-labelledby="days-title">
+      <div class="panel__head">
+        <h2 id="days-title">Analysis history</h2>
+        <span class="panel__note">{{ strategy()?.name }}</span>
+      </div>
+      <div class="table-scroll">
+        <table mat-table [dataSource]="days()" class="days" aria-labelledby="days-title">
+          <ng-container matColumnDef="date">
+            <th mat-header-cell *matHeaderCellDef>Trading day</th>
+            <td mat-cell *matCellDef="let row" class="tabular nowrap">{{ date(row.tradeDate) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="analysed">
+            <th mat-header-cell *matHeaderCellDef class="number">Stocks analysed</th>
+            <td mat-cell *matCellDef="let row" class="number tabular">{{ row.stocksAnalysed }}</td>
+          </ng-container>
+          <ng-container matColumnDef="met">
+            <th mat-header-cell *matHeaderCellDef class="number">Met the conditions</th>
+            <td mat-cell *matCellDef="let row" class="number tabular">{{ row.stocksMeetingConditions }}</td>
+          </ng-container>
+          <ng-container matColumnDef="selected">
+            <th mat-header-cell *matHeaderCellDef class="number">On the list</th>
+            <td mat-cell *matCellDef="let row" class="number tabular">{{ row.stocksSelected }}</td>
+          </ng-container>
+          <ng-container matColumnDef="open">
+            <th mat-header-cell *matHeaderCellDef><span class="visually-hidden">Show</span></th>
+            <td mat-cell *matCellDef="let row" class="number">
+              @if (row.tradeDate === watchlist()?.tradeDate) {
+                <span class="shown">Shown above</span>
+              } @else {
+                <button matButton [attr.aria-label]="'Show the list of ' + date(row.tradeDate)" (click)="showDay(row.tradeDate)">
+                  Show
+                </button>
+              }
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="dayColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: dayColumns"></tr>
+        </table>
+      </div>
+      @if (daysTotal() > daysPageSize) {
+        <mat-paginator
+          [length]="daysTotal()"
+          [pageIndex]="daysPage()"
+          [pageSize]="daysPageSize"
+          hidePageSize
+          showFirstLastButtons
+          aria-label="Analysis history pages"
+          (page)="onDaysPage($event)"
+        />
+      }
+    </section>
+  }
+}
+
+<p class="footnote">
+  A research watchlist names stocks that met a rule on past prices, as a starting point for your own research. It is
+  not a forecast, and nothing here is a recommendation to buy or sell.
+</p>

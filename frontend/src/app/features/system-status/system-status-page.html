@@ -1,0 +1,53 @@
+<header class="page-header">
+  <h1>System status</h1>
+  <p>Connection between this app and the StockPulse server.</p>
+</header>
+
+@switch (system.status()) {
+  @case ('loading') {
+    <section class="panel" aria-busy="true">
+      <mat-progress-bar mode="indeterminate" aria-label="Checking the server" />
+      <p class="panel__text">Checking the server…</p>
+    </section>
+  }
+
+  @case ('error') {
+    <section class="panel panel--error" role="alert">
+      <mat-icon aria-hidden="true">cloud_off</mat-icon>
+      <div class="panel__body">
+        <h2>{{ system.error()?.isNetworkError ? 'Server not reachable' : 'Server returned an error' }}</h2>
+        <p class="panel__text">{{ system.error()?.message }}</p>
+        @if (system.error()?.isNetworkError) {
+          <p class="panel__text">Start the backend on port 8080, then try again.</p>
+        }
+        @if (system.error()?.requestId; as requestId) {
+          <p class="panel__text">Reference: <code>{{ requestId }}</code></p>
+        }
+      </div>
+      <button matButton="outlined" (click)="retry()">Try again</button>
+    </section>
+  }
+
+  @case ('ready') {
+    <section class="panel panel--ok">
+      <mat-icon aria-hidden="true">check_circle</mat-icon>
+      <div class="panel__body">
+        <h2>Connected</h2>
+        <p class="panel__text">
+          Server time {{ system.info()?.serverTime | date: 'd MMM y, HH:mm:ss' : 'UTC' }} UTC
+        </p>
+      </div>
+      <button matButton="outlined" (click)="retry()">Refresh</button>
+    </section>
+
+    <dl class="stats">
+      @for (item of items(); track item.label) {
+        <div class="stat">
+          <dt>{{ item.label }}</dt>
+          <dd class="stat__value tabular">{{ item.value }}</dd>
+          <dd class="stat__hint">{{ item.hint }}</dd>
+        </div>
+      }
+    </dl>
+  }
+}

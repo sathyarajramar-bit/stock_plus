@@ -1,0 +1,111 @@
+spring:
+  application:
+    name: stockpulse
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/stockpulse}
+    username: ${DB_USERNAME:stockpulse}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    locations: classpath:db/migration
+  data:
+    redis:
+      # Used only when stockpulse.cache.store is "redis".
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+      repositories:
+        enabled: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  # Behind a reverse proxy set this to "native", so that the client's address and the original
+  # scheme are taken from the proxy's X-Forwarded-* headers. Leave "none" when clients connect directly.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  health:
+    redis:
+      # Redis is part of the health check only where it is used.
+      enabled: ${REDIS_HEALTH:false}
+
+springdoc:
+  api-docs:
+    # The API description and its browser. Switch off where they should not be public.
+    enabled: ${API_DOCS_ENABLED:true}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+
+stockpulse:
+  market:
+    # Exchange time zone: trading dates and the daily analysis schedule are evaluated in it.
+    zone: Asia/Kolkata
+    # End of the trading session. A day's candle is treated as final only after this time.
+    close-time: "15:30"
+  security:
+    jwt:
+      # Base64 of at least 32 random bytes. No default: the application refuses to start without it.
+      secret: ${JWT_SECRET:}
+      issuer: stockpulse
+      access-token-ttl: 15m
+      refresh-token-ttl: 14d
+    login:
+      max-failed-attempts: 5
+      lock-duration: 15m
+    # Optional: creates this administrator at start-up when no user has the email yet.
+    bootstrap-admin:
+      email: ${ADMIN_EMAIL:}
+      password: ${ADMIN_PASSWORD:}
+    web:
+      # The refresh cookie of web clients is sent over HTTPS only. Switch off only for plain-HTTP development.
+      refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
+      # Sign-in, registration and token requests allowed per client address in a minute; 0 for no limit.
+      auth-requests-per-minute: ${AUTH_REQUESTS_PER_MINUTE:30}
+  cache:
+    # "memory": each instance caches for itself. "redis": instances share one cache (see spring.data.redis).
+    store: ${CACHE_STORE:memory}
+    # How long a calculated dashboard is served. It is also dropped whenever a sync or an analysis finishes.
+    dashboard-ttl: 60s
+  market-data:
+    # "mock" serves generated sample data and is reported to clients as such.
+    # "bhavcopy" reads the exchange's end-of-day files from a directory (see bhavcopy below).
+    provider: ${MARKET_DATA_PROVIDER:mock}
+    bhavcopy:
+      # Directory holding one end-of-day file per trading day (.csv, or .zip with the CSV inside),
+      # with the day as yyyyMMdd in the file name. The files are obtained by whoever runs the application.
+      directory: ${BHAVCOPY_DIR:}
+      # Comma-separated symbols to track; empty for every stock of the series in the newest file.
+      symbols: ${BHAVCOPY_SYMBOLS:}
+      series: EQ
+    sync:
+      # Run a sync when the application starts. Otherwise an administrator starts it.
+      on-startup: ${MARKET_DATA_SYNC_ON_STARTUP:false}
+      # How far back to load prices for a stock that has none yet.
+      initial-history-days: 730
+      max-attempts: 3
+      retry-backoff: 1s
+  analysis:
+    schedule:
+      # The daily run: sync market data, then indicators, patterns, scores and the research watchlists.
+      enabled: ${DAILY_ANALYSIS_ENABLED:true}
+      # Spring cron (second minute hour day month weekday), in the exchange time zone. After the close.
+      cron: ${DAILY_ANALYSIS_CRON:0 30 18 * * MON-FRI}

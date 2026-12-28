@@ -1,0 +1,419 @@
+<header class="page-header page-header--with-badge">
+  <div>
+    <h1>Screener</h1>
+    <p>Find the NSE stocks that meet a set of conditions on a trading day.</p>
+  </div>
+  @if (result()?.sampleData) {
+    <sp-sample-data-badge />
+  }
+</header>
+
+<!-- One condition: a comparison or a pattern. Used for the screen's own conditions and for those of a group. -->
+<ng-template #conditionRow let-c>
+  <div class="condition" role="group" aria-label="Condition">
+    @if (c.kind === 'COMPARE') {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="condition__field">
+        <mat-label>Field</mat-label>
+        <mat-select [value]="c.field" (selectionChange)="setField(c.id, $event.value)">
+          @for (group of fieldGroups(); track group.label) {
+            <mat-optgroup [label]="group.label">
+              @for (field of group.fields; track field.field) {
+                <mat-option [value]="field.field" [matTooltip]="field.description" matTooltipPosition="right">
+                  {{ field.label }}
+                </mat-option>
+              }
+            </mat-optgroup>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="condition__operator">
+        <mat-label>Relation</mat-label>
+        <mat-select [value]="c.operator" (selectionChange)="patch(c.id, { operator: $event.value })">
+          @for (operator of catalogue()?.operators ?? []; track operator.operator) {
+            <mat-option [value]="operator.operator">{{ operator.phrase }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="condition__against">
+        <mat-label>Compared with</mat-label>
+        <mat-select [value]="c.against" (selectionChange)="patch(c.id, { against: $event.value })">
+          <mat-option value="VALUE">a number</mat-option>
+          <mat-option value="FIELD">another field</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      @if (c.against === 'VALUE') {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="condition__number">
+          <mat-label>Number</mat-label>
+          <input matInput type="number" step="any" [value]="c.value" (change)="patch(c.id, { value: numberOf($event) })" />
+        </mat-form-field>
+      } @else {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="condition__number">
+          <mat-label>Multiplier</mat-label>
+          <input
+            matInput
+            type="number"
+            step="any"
+            min="0"
+            placeholder="1"
+            [value]="c.multiplier"
+            (change)="patch(c.id, { multiplier: numberOf($event) })"
+          />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="condition__field">
+          <mat-label>Other field</mat-label>
+          <mat-select [value]="c.compareTo" (selectionChange)="patch(c.id, { compareTo: $event.value })">
+            @for (field of comparable(c.field); track field.field) {
+              <mat-option [value]="field.field" [matTooltip]="field.description" matTooltipPosition="right">
+                {{ field.label }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+    } @else {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="condition__field">
+        <mat-label>Candlestick pattern</mat-label>
+        <mat-select [value]="c.pattern" (selectionChange)="patch(c.id, { pattern: $event.value })">
+          <mat-optgroup label="Any pattern by traditional reading">
+            <mat-option [value]="readingPrefix + 'BULLISH'">Any with a bullish reading</mat-option>
+            <mat-option [value]="readingPrefix + 'BEARISH'">Any with a bearish reading</mat-option>
+            <mat-option [value]="readingPrefix + 'NEUTRAL'">Any with a neutral reading</mat-option>
+          </mat-optgroup>
+          <mat-optgroup label="One pattern">
+            @for (pattern of catalogue()?.patterns ?? []; track pattern.pattern) {
+              <mat-option [value]="pattern.pattern">{{ pattern.name }}</mat-option>
+            }
+          </mat-optgroup>
+        </mat-select>
+      </mat-form-field>
+      <span class="condition__text">completed within the last</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="condition__number">
+        <mat-label>Trading days</mat-label>
+        <input
+          matInput
+          type="number"
+          min="1"
+          step="1"
+          [max]="catalogue()?.limits?.maxPatternDays ?? 20"
+          [value]="c.withinDays"
+          (change)="patch(c.id, { withinDays: numberOf($event) })"
+        />
+      </mat-form-field>
+    }
+    <button matIconButton class="condition__remove" aria-label="Remove condition" (click)="remove(c.id)">
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  </div>
+</ng-template>
+
+<section class="panel builder" aria-labelledby="builder-title">
+  <div class="builder__head">
+    <h2 id="builder-title">Conditions</h2>
+    @if (catalogue(); as cat) {
+      <div class="builder__start">
+        @if (saved().length > 0) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="saved">
+            <mat-label>Saved screens</mat-label>
+            <mat-select [value]="currentId()" (selectionChange)="openSaved($event.value)">
+              @for (screen of saved(); track screen.id) {
+                <mat-option [value]="screen.id">{{ screen.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        <button matButton="outlined" [matMenuTriggerFor]="examples">
+          <mat-icon aria-hidden="true">lightbulb</mat-icon>
+          Examples
+        </button>
+        <mat-menu #examples="matMenu">
+          @for (example of cat.examples; track example.name) {
+            <button mat-menu-item [matTooltip]="example.description" matTooltipPosition="left" (click)="openExample(example)">
+              {{ example.name }}
+            </button>
+          }
+        </mat-menu>
+        <button matButton (click)="newScreen()">
+          <mat-icon aria-hidden="true">add</mat-icon>
+          New screen
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (catalogueError()) {
+    <div class="state" role="alert">
+      <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+      <p>{{ catalogueError() }}</p>
+      <button matButton="outlined" (click)="loadCatalogue()">Try again</button>
+    </div>
+  } @else if (!catalogue()) {
+    <div class="progress"><mat-progress-bar mode="indeterminate" aria-label="Loading the screener" /></div>
+  } @else {
+    <div class="builder__body">
+      <div class="match">
+        <span>A stock must meet</span>
+        <mat-button-toggle-group
+          [value]="draft().match"
+          (change)="match(null, $event.value)"
+          hideSingleSelectionIndicator
+          aria-label="How the conditions are combined"
+        >
+          <mat-button-toggle value="ALL">all</mat-button-toggle>
+          <mat-button-toggle value="ANY">any</mat-button-toggle>
+        </mat-button-toggle-group>
+        <span>of the following</span>
+      </div>
+
+      @for (c of draft().conditions; track c.id) {
+        <ng-container [ngTemplateOutlet]="conditionRow" [ngTemplateOutletContext]="{ $implicit: c }" />
+      }
+
+      @for (group of draft().groups; track group.id) {
+        <div class="group" role="group" aria-label="Group of conditions">
+          <div class="group__head">
+            <div class="match">
+              <mat-button-toggle-group
+                [value]="group.match"
+                (change)="match(group.id, $event.value)"
+                hideSingleSelectionIndicator
+                aria-label="How the conditions of the group are combined"
+              >
+                <mat-button-toggle value="ALL">all</mat-button-toggle>
+                <mat-button-toggle value="ANY">any</mat-button-toggle>
+              </mat-button-toggle-group>
+              <span>of these</span>
+            </div>
+            <button matButton (click)="removeGroup(group.id)">Remove group</button>
+          </div>
+          @for (c of group.conditions; track c.id) {
+            <ng-container [ngTemplateOutlet]="conditionRow" [ngTemplateOutletContext]="{ $implicit: c }" />
+          }
+          <div class="adders">
+            <button matButton [disabled]="!canAdd()" (click)="add(group.id, 'COMPARE')">
+              <mat-icon aria-hidden="true">add</mat-icon>
+              Condition
+            </button>
+            <button matButton [disabled]="!canAdd()" (click)="add(group.id, 'PATTERN')">
+              <mat-icon aria-hidden="true">add</mat-icon>
+              Pattern condition
+            </button>
+          </div>
+        </div>
+      }
+
+      <div class="adders">
+        <button matButton [disabled]="!canAdd()" (click)="add(null, 'COMPARE')">
+          <mat-icon aria-hidden="true">add</mat-icon>
+          Condition
+        </button>
+        <button matButton [disabled]="!canAdd()" (click)="add(null, 'PATTERN')">
+          <mat-icon aria-hidden="true">add</mat-icon>
+          Pattern condition
+        </button>
+        <button matButton [disabled]="!canAdd()" (click)="addGroup()">
+          <mat-icon aria-hidden="true">account_tree</mat-icon>
+          Group
+        </button>
+        <span class="adders__count">{{ conditionCount() }} of {{ catalogue()!.limits.maxConditions }} conditions</span>
+      </div>
+
+      <div class="scope">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="scope__sectors">
+          <mat-label>Sectors</mat-label>
+          <mat-select
+            multiple
+            placeholder="All sectors"
+            [value]="chosenSectors()"
+            (selectionChange)="chosenSectors.set($event.value)"
+          >
+            @for (sector of sectors(); track sector) {
+              <mat-option [value]="sector">{{ sector }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="scope__date">
+          <mat-label>As of day (optional)</mat-label>
+          <input matInput type="date" [value]="asOf()" (change)="asOf.set(textOf($event))" />
+        </mat-form-field>
+        <span class="scope__hint">Without a day, the latest trading day is screened.</span>
+      </div>
+
+      @if (problems().length > 0) {
+        <ul class="problems" role="alert">
+          @for (problem of problems(); track problem) {
+            <li>{{ problem }}</li>
+          }
+        </ul>
+      }
+
+      <div class="actions">
+        <button matButton="filled" class="actions__run" [disabled]="loading()" (click)="run()">
+          <mat-icon aria-hidden="true">play_arrow</mat-icon>
+          Run screen
+        </button>
+        <span class="actions__gap"></span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="actions__name">
+          <mat-label>Name to save under</mat-label>
+          <input matInput maxlength="100" [value]="name()" (input)="name.set(textOf($event))" />
+        </mat-form-field>
+        @if (currentId() === null) {
+          <button matButton="outlined" [disabled]="saving()" (click)="save(false)">Save</button>
+        } @else if (confirmingDelete()) {
+          <span class="actions__confirm">Delete this screen?</span>
+          <button matButton="outlined" [disabled]="saving()" (click)="deleteCurrent()">Yes, delete</button>
+          <button matButton (click)="confirmingDelete.set(false)">Cancel</button>
+        } @else {
+          <button matButton="outlined" [disabled]="saving()" (click)="save(false)">Save changes</button>
+          <button matButton [disabled]="saving()" (click)="save(true)">Save as new</button>
+          <button matButton [disabled]="saving()" (click)="confirmingDelete.set(true)">Delete</button>
+        }
+      </div>
+    </div>
+  }
+</section>
+
+<section class="panel results" aria-labelledby="results-title">
+  <div class="results__head">
+    <div>
+      <h2 id="results-title">Matching stocks</h2>
+      @if (result(); as r) {
+        <p class="results__summary">
+          @if (r.tradeDate) {
+            <strong>{{ r.stocksMatched }} of {{ r.stocksScreened }}</strong> stocks met the conditions on
+            {{ date(r.tradeDate) }}.
+          } @else {
+            No prices are stored up to that day.
+          }
+        </p>
+        <p class="results__screen">{{ r.summary }}</p>
+      }
+    </div>
+    @if (result() && total() > 1) {
+      <div class="results__sort">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort">
+          <mat-label>Order by</mat-label>
+          <mat-select [value]="sortBy()" (selectionChange)="sort($event.value)">
+            @for (option of sortOptions(); track option.value) {
+              <mat-option [value]="option.value">{{ option.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        @if (sortBy()) {
+          <button
+            matIconButton
+            [attr.aria-label]="descending() ? 'Highest first. Switch to lowest first' : 'Lowest first. Switch to highest first'"
+            [matTooltip]="descending() ? 'Highest first' : 'Lowest first'"
+            (click)="toggleDirection()"
+          >
+            <mat-icon aria-hidden="true">{{ descending() ? 'arrow_downward' : 'arrow_upward' }}</mat-icon>
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="progress">
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Running the screen" />
+    }
+  </div>
+
+  @if (outdated()) {
+    <p class="notice">The conditions changed since this result. Run the screen to update it.</p>
+  }
+  @if (result(); as r) {
+    @if (r.stocksMissingData > 0) {
+      <p class="notice">
+        For {{ r.stocksMissingData }} {{ r.stocksMissingData === 1 ? 'stock' : 'stocks' }} at least one condition could
+        not be checked, because a value it needs is not stored for that day (a 200-day average needs 200 days of
+        history, for example). A condition that cannot be checked counts as not met.
+      </p>
+    }
+    @if (r.stocksWithoutCurrentData > 0 && r.tradeDate) {
+      <p class="notice">
+        {{ r.stocksWithoutCurrentData }} {{ r.stocksWithoutCurrentData === 1 ? 'stock was' : 'stocks were' }} left out
+        for having no price on {{ date(r.tradeDate) }}.
+      </p>
+    }
+  }
+
+  @if (errorMessage()) {
+    <div class="state" role="alert">
+      <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+      <p>{{ errorMessage() }}</p>
+      <button matButton="outlined" (click)="retry()">Try again</button>
+    </div>
+  } @else if (!result()) {
+    <div class="state">
+      <mat-icon aria-hidden="true">filter_alt</mat-icon>
+      <p>Set the conditions and run the screen.</p>
+      <p class="state__hint">Or start from one of the examples.</p>
+    </div>
+  } @else if (total() === 0) {
+    <div class="state">
+      <mat-icon aria-hidden="true">search_off</mat-icon>
+      <p>No stock met the conditions.</p>
+    </div>
+  } @else {
+    <div class="table-scroll">
+      <table mat-table [dataSource]="rows()" aria-label="Matching stocks">
+        <ng-container matColumnDef="stock">
+          <th mat-header-cell *matHeaderCellDef>Stock</th>
+          <td mat-cell *matCellDef="let row">
+            <a class="stock-link" [routerLink]="['/stocks', row.symbol]">{{ row.symbol }}</a>
+            <span class="sub">{{ row.stockName }}</span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="sector">
+          <th mat-header-cell *matHeaderCellDef>Sector</th>
+          <td mat-cell *matCellDef="let row">{{ row.sector ?? '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="close">
+          <th mat-header-cell *matHeaderCellDef class="number">Close (₹)</th>
+          <td mat-cell *matCellDef="let row" class="number tabular">{{ price(row.close) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="changePercent">
+          <th mat-header-cell *matHeaderCellDef class="number">Change %</th>
+          <td mat-cell *matCellDef="let row" class="number tabular">
+            <span class="delta" [attr.data-direction]="dir(row.changePercent)">{{ changePercent(row.changePercent) }}</span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="volume">
+          <th mat-header-cell *matHeaderCellDef class="number">Volume</th>
+          <td mat-cell *matCellDef="let row" class="number tabular">{{ volume(row.volume) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="reasons">
+          <th mat-header-cell *matHeaderCellDef>Conditions met</th>
+          <td mat-cell *matCellDef="let row" class="reasons">
+            <ul>
+              @for (reason of row.reasons; track reason) {
+                <li>{{ reason }}</li>
+              }
+            </ul>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      </table>
+    </div>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="pageIndex()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="pageSizes"
+      showFirstLastButtons
+      aria-label="Result pages"
+      (page)="onPage($event)"
+    />
+  }
+</section>
+
+<p class="footnote">
+  A match says that a stock met the conditions on the screened day, using prices up to that day. It does not predict
+  what the price does next. StockPulse is a research tool; nothing here is a recommendation to buy or sell.
+</p>

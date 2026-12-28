@@ -1,0 +1,166 @@
+<header class="page-header page-header--with-badge">
+  <div>
+    <h1>My watchlists</h1>
+    <p>Your own lists of stocks to keep an eye on, with their latest close and research score.</p>
+  </div>
+  @if (watchlist()?.sampleData) {
+    <sp-sample-data-badge />
+  }
+</header>
+
+@if (listsError()) {
+  <section class="panel state" role="alert">
+    <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+    <p>{{ listsError() }}</p>
+    <button matButton="outlined" (click)="loadLists()">Try again</button>
+  </section>
+} @else if (lists() === null) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading watchlists" />
+} @else {
+  <section class="panel">
+    <div class="toolbar">
+      <sp-collection-bar
+        title="Watchlist"
+        noun="watchlist"
+        deleteWarning="Its stocks and notes are removed with it."
+        [items]="lists() ?? []"
+        [selectedId]="selectedId()"
+        [busy]="saving()"
+        [error]="barError()"
+        (selected)="select($event)"
+        (created)="create($event)"
+        (renamed)="rename($event)"
+        (removed)="remove()"
+        (opened)="barError.set('')"
+      />
+    </div>
+
+    <div class="progress">
+      @if (loading() || saving()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Working" />
+      }
+    </div>
+
+    @if (lists()?.length === 0) {
+      <div class="state">
+        <mat-icon aria-hidden="true">bookmark_add</mat-icon>
+        <p>You have no watchlist yet.</p>
+        <p class="state__hint">Create one, then add the stocks you want to follow.</p>
+      </div>
+    } @else if (errorMessage()) {
+      <div class="state" role="alert">
+        <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+        <p>{{ errorMessage() }}</p>
+        <button matButton="outlined" (click)="loadWatchlist()">Try again</button>
+      </div>
+    } @else if (watchlist(); as w) {
+      <form class="add" (submit)="addStock($event)" novalidate>
+        <sp-stock-picker class="add__stock" label="Add a stock" [(symbol)]="addSymbol" [disabled]="saving()" />
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="add__note">
+          <mat-label>Note (optional)</mat-label>
+          <input matInput maxlength="500" [value]="addNote()" (input)="addNote.set($any($event.target).value)" />
+        </mat-form-field>
+        <button matButton="filled" type="submit" [disabled]="saving() || !addSymbol().trim()">Add</button>
+      </form>
+      @if (addError()) {
+        <p class="add__error" role="alert">{{ addError() }}</p>
+      }
+
+      @if (w.stocks.length === 0) {
+        <p class="empty">This list is empty. Add a stock above, or use “Watchlist” on a stock’s page.</p>
+      } @else {
+        <div class="table-scroll">
+          <table class="plain">
+            <thead>
+              <tr>
+                <th scope="col">Stock</th>
+                <th scope="col" class="number">Close (₹)</th>
+                <th scope="col" class="number">Change</th>
+                <th scope="col">Research score</th>
+                <th scope="col">Note</th>
+                <th scope="col">Added</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (stock of w.stocks; track stock.symbol) {
+                <tr>
+                  <th scope="row">
+                    <a class="stock-link" [routerLink]="['/stocks', stock.symbol]">{{ stock.symbol }}</a>
+                    <span class="sub">{{ stock.name }}</span>
+                  </th>
+                  <td class="number tabular">
+                    {{ price(stock.quote?.close) }}
+                    @if (stock.quote) {
+                      <span class="sub">{{ date(stock.quote.tradeDate) }}</span>
+                    }
+                  </td>
+                  <td class="number tabular">
+                    <span class="delta" [attr.data-direction]="dir(stock.quote?.changePercent)">
+                      {{ percent(stock.quote?.changePercent) }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (stock.score; as s) {
+                      <span class="score tabular">{{ score(s.score) }}</span>
+                      <span class="sub classification">
+                        <mat-icon aria-hidden="true">{{ view(s.classification).icon }}</mat-icon>
+                        {{ s.classificationLabel }}
+                      </span>
+                    } @else {
+                      <span class="sub">Not scored</span>
+                    }
+                  </td>
+                  <td class="note">
+                    @if (editing() === stock.symbol) {
+                      <form class="note__form" (submit)="saveNote($event, stock.symbol)" novalidate>
+                        <input
+                          class="note__input"
+                          maxlength="500"
+                          [attr.aria-label]="'Note for ' + stock.symbol"
+                          [value]="noteDraft()"
+                          (input)="noteDraft.set($any($event.target).value)"
+                        />
+                        <button matButton type="submit" [disabled]="saving()">Save</button>
+                        <button matButton type="button" (click)="editing.set(null)">Cancel</button>
+                      </form>
+                    } @else {
+                      <span class="note__text">{{ stock.note || '—' }}</span>
+                      <button
+                        matIconButton
+                        class="small"
+                        [attr.aria-label]="'Edit the note for ' + stock.symbol"
+                        matTooltip="Edit note"
+                        (click)="editNote(stock.symbol, stock.note)"
+                      >
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                    }
+                  </td>
+                  <td class="nowrap">{{ date(stock.addedAt.slice(0, 10)) }}</td>
+                  <td>
+                    <button
+                      matIconButton
+                      class="small"
+                      [attr.aria-label]="'Remove ' + stock.symbol + ' from the list'"
+                      matTooltip="Remove"
+                      [disabled]="saving()"
+                      (click)="removeStock(stock.symbol)"
+                    >
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+
+  <p class="footnote">
+    Prices are end-of-day. A research score is a classification to help research; it is not a forecast or a
+    recommendation to buy or sell.
+  </p>
+}

@@ -1,0 +1,97 @@
+<header class="page-header">
+  <h1>Scoring</h1>
+  <p>How much each component counts in a research score, and the score from which each classification starts.</p>
+</header>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading the scoring profile" />
+} @else if (loadError()) {
+  <section class="panel state" role="alert">
+    <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+    <p>{{ loadError() }}</p>
+    <button matButton="outlined" (click)="load()">Try again</button>
+  </section>
+} @else if (draft(); as d) {
+  <form class="panel form" (submit)="$event.preventDefault(); save()" novalidate>
+    <h2>Weights</h2>
+    <p class="hint">
+      A whole number from 0 to 100 per component. Only the proportions matter; 0 leaves a component out of the score.
+    </p>
+    <div class="weights">
+      @for (component of profile()?.components ?? []; track component.component) {
+        <div class="weight">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ component.label }}</mat-label>
+            <input
+              matInput
+              inputmode="numeric"
+              autocomplete="off"
+              [value]="d.weights[component.component]"
+              (input)="setWeight(component.component, $any($event.target).value)"
+            />
+          </mat-form-field>
+          <span class="weight__share tabular">{{ share(component.component) }}</span>
+          <p>{{ component.description }}</p>
+        </div>
+      }
+    </div>
+
+    <h2>Classifications</h2>
+    <p class="hint">The lowest score of each classification. Anything below “Neutral” is a Weak Candidate.</p>
+    <div class="thresholds">
+      @for (threshold of thresholds; track threshold.key) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ threshold.label }}</mat-label>
+          <input
+            matInput
+            inputmode="numeric"
+            autocomplete="off"
+            [value]="d[threshold.key]"
+            (input)="setThreshold(threshold.key, $any($event.target).value)"
+          />
+        </mat-form-field>
+      }
+    </div>
+
+    @if (problems().length) {
+      <ul class="problems" role="alert">
+        @for (problem of problems(); track problem) {
+          <li>{{ problem }}</li>
+        }
+      </ul>
+    }
+    @if (saveError()) {
+      <p class="problems" role="alert">{{ saveError() }}</p>
+    }
+
+    <div class="actions">
+      <button matButton="filled" type="submit" [disabled]="!changed() || problems().length > 0 || saving()">
+        {{ saving() ? 'Saving and recalculating…' : 'Save and recalculate scores' }}
+      </button>
+      <button matButton type="button" [disabled]="!changed() || saving()" (click)="reset()">Discard changes</button>
+    </div>
+    <div class="progress">
+      @if (saving()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Recalculating scores" />
+      }
+    </div>
+    <p class="hint">
+      Saving recalculates the score of every stock on every stored day, so stored scores never mix two profiles.
+    </p>
+  </form>
+
+  @if (lastRun(); as run) {
+    <section class="panel result" role="status">
+      <mat-icon aria-hidden="true">{{ run.stocksFailed ? 'warning' : 'check_circle' }}</mat-icon>
+      <div>
+        <p>
+          Saved. Scores recalculated for {{ run.stocksSucceeded }} of {{ run.stocksTotal }} stocks:
+          {{ run.rowsUpdated }} changed, {{ run.rowsInserted }} added, {{ run.rowsDeleted }} removed.
+        </p>
+        @for (error of run.errors; track error) {
+          <p class="result__error">{{ error }}</p>
+        }
+      </div>
+    </section>
+  }
+}

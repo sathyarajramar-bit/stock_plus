@@ -1,0 +1,402 @@
+@use '../../shared/styles/data-panel';
+
+.header-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+// Whether the page reloads by itself. The icon and the words say it; no colour is needed.
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.progress {
+  margin-bottom: 8px;
+}
+
+.panel {
+  margin-bottom: 16px;
+}
+
+.panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 14px 16px 8px;
+
+  h2 {
+    margin: 0;
+    font: var(--mat-sys-title-medium);
+  }
+}
+
+.panel__note {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+a.panel__note {
+  color: var(--mat-sys-primary);
+}
+
+.stale {
+  margin: 0 0 12px;
+  color: var(--mat-sys-error);
+}
+
+.none {
+  margin: 0;
+  padding: 4px 16px 16px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// --- summary tiles ---
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.tile {
+  display: block;
+  margin: 0;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+
+  h2 {
+    margin: 0;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-large);
+  }
+}
+
+.tile--link {
+  transition: border-color 120ms;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--mat-sys-primary);
+  }
+}
+
+.tile__value {
+  margin: 6px 0 0;
+  font: var(--mat-sys-headline-small);
+  font-weight: 600;
+}
+
+.tile__unit {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.tile__note {
+  margin: 6px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+// Rising, unchanged and falling stocks as parts of one bar, with a gap between the parts.
+.breadth {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-top: 8px;
+
+  span {
+    flex-basis: 0;
+    min-width: 0;
+    border-radius: 2px;
+  }
+}
+
+.breadth__up {
+  background: var(--sp-gain);
+}
+
+.breadth__flat {
+  background: var(--mat-sys-outline);
+}
+
+.breadth__down {
+  background: var(--sp-loss);
+}
+
+// --- sectors and scores ---
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 0 16px;
+}
+
+.sectors {
+  margin: 0;
+  padding: 0 16px 14px;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(96px, 34%) 1fr 64px;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+    border-radius: 4px;
+
+    &:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.sectors__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Two halves that meet at zero: falls grow to the left, rises to the right.
+.sectors__plot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.sectors__half {
+  display: flex;
+  height: 12px;
+}
+
+.sectors__half--down {
+  justify-content: flex-end;
+  border-right: 1px solid var(--mat-sys-outline);
+
+  .sectors__bar {
+    border-radius: 4px 0 0 4px;
+    background: var(--sp-loss);
+  }
+}
+
+.sectors__half--up .sectors__bar {
+  border-radius: 0 4px 4px 0;
+  background: var(--sp-gain);
+}
+
+.sectors__bar {
+  min-width: 2px;
+}
+
+.sectors__value {
+  text-align: right;
+}
+
+.classes {
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(150px, 44%) 1fr 28px;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+  }
+}
+
+// The classification is told by the words and the arrow; the bar shows only how many stocks.
+.classes__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.classes__track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--mat-sys-surface-container-highest);
+  overflow: hidden;
+}
+
+.classes__bar {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--mat-sys-primary);
+}
+
+.classes__count {
+  text-align: right;
+}
+
+h3 {
+  margin: 14px 16px 2px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+}
+
+.top {
+  margin: 0;
+  padding: 0 16px 14px;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(96px, auto) 1fr auto;
+    align-items: baseline;
+    gap: 10px;
+    padding: 4px 0;
+  }
+
+  a {
+    color: var(--mat-sys-primary);
+    font-weight: 600;
+    text-decoration: none;
+  }
+}
+
+.top__name {
+  overflow: hidden;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top__score {
+  font: var(--mat-sys-title-small);
+}
+
+// --- movers ---
+
+.movers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 0 16px;
+}
+
+.mover-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 7px 16px;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  thead th {
+    border-top: 0;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-medium);
+    white-space: nowrap;
+  }
+
+  tbody th {
+    font-weight: 400;
+  }
+
+  .number {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  a {
+    color: var(--mat-sys-primary);
+    font-weight: 600;
+    text-decoration: none;
+  }
+}
+
+.sub {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.sub.delta[data-direction='up'] {
+  color: var(--sp-gain);
+}
+
+.sub.delta[data-direction='down'] {
+  color: var(--sp-loss);
+}
+
+a:hover,
+a:focus-visible {
+  text-decoration: underline;
+}
+
+// --- watchlists ---
+
+.lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px 24px;
+  margin: 0;
+  padding: 0 16px 16px;
+  list-style: none;
+
+  p {
+    margin: 0;
+  }
+}
+
+.lists__name {
+  font: var(--mat-sys-title-small);
+}
+
+.lists__note {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.lists__symbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 4px !important;
+
+  a {
+    color: var(--mat-sys-primary);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  span {
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.status,
+.footnote {
+  max-width: 82ch;
+  margin: 0 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}

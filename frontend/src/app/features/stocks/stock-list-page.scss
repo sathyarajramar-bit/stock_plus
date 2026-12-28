@@ -1,0 +1,43 @@
+@use '../../shared/styles/data-panel';
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.search {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+.sector {
+  flex: 0 1 220px;
+}
+
+table {
+  min-width: 680px;
+}
+
+.stock-link {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover .stock-link__symbol,
+  &:focus-visible .stock-link__symbol {
+    text-decoration: underline;
+  }
+}
+
+.stock-link__symbol {
+  color: var(--mat-sys-primary);
+  font-weight: 600;
+}
+
+.stock-link__name {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}

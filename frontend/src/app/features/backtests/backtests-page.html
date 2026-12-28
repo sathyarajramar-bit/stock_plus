@@ -1,0 +1,456 @@
+<header class="page-header page-header--with-badge">
+  <div>
+    <h1>Backtesting</h1>
+    <p>
+      What trading a strategy's signals would have come to over a past period. A simulation on stored history:
+      past results do not predict future results.
+    </p>
+  </div>
+  @if (result()?.sampleData) {
+    <sp-sample-data-badge />
+  }
+</header>
+
+@if (setupError()) {
+  <section class="panel state" role="alert">
+    <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+    <p>{{ setupError() }}</p>
+    <button matButton="outlined" (click)="loadSetup()">Try again</button>
+  </section>
+} @else if (draft() === null) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading" />
+} @else {
+  @let d = draft()!;
+  <section class="panel" aria-labelledby="setup-title">
+    <div class="panel__head">
+      <h2 id="setup-title">Set up a test</h2>
+    </div>
+    @if (strategies().length === 0) {
+      <div class="state">
+        <mat-icon aria-hidden="true">science</mat-icon>
+        <p>There is no active strategy to test.</p>
+      </div>
+    } @else {
+      <form class="setup" (submit)="run($event)" novalidate>
+        <fieldset class="group">
+          <legend>What to test</legend>
+          <div class="field field--wide">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Strategy</mat-label>
+              <mat-select [value]="d.strategyId" (selectionChange)="set('strategyId', $event.value)">
+                @for (s of strategies(); track s.id) {
+                  <mat-option [value]="s.id">{{ s.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            @if (problem('strategyId')) {
+              <p class="field__error">{{ problem('strategyId') }}</p>
+            }
+          </div>
+          <div class="field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>From</mat-label>
+              <input matInput type="date" [max]="today" [value]="d.from" (input)="set('from', $any($event.target).value)" />
+            </mat-form-field>
+            @if (problem('from')) {
+              <p class="field__error">{{ problem('from') }}</p>
+            }
+          </div>
+          <div class="field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>To</mat-label>
+              <input matInput type="date" [max]="today" [value]="d.to" (input)="set('to', $any($event.target).value)" />
+            </mat-form-field>
+            @if (problem('to')) {
+              <p class="field__error">{{ problem('to') }}</p>
+            }
+          </div>
+          <div class="field field--wide">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Stocks</mat-label>
+              <input
+                matInput
+                autocomplete="off"
+                placeholder="All tracked stocks"
+                [value]="d.symbols"
+                (input)="set('symbols', $any($event.target).value)"
+              />
+              <mat-hint>Symbols separated by commas; empty for all</mat-hint>
+            </mat-form-field>
+            @if (problem('symbols')) {
+              <p class="field__error">{{ problem('symbols') }}</p>
+            }
+          </div>
+          @if (strategy(d.strategyId); as s) {
+            <p class="group__note">
+              <strong>Entry signal:</strong>
+              {{ s.conditions ? s.conditions + '.' : '' }}
+              @if (s.minScore !== null && s.minScore !== undefined) {
+                Research score of at least {{ s.minScore }}.
+              }
+              At most {{ s.maxStocks }} stocks a day, highest score first.
+            </p>
+          }
+          @if (defaults()?.earliestDate) {
+            <p class="group__note">
+              Prices are stored from {{ date(defaults()?.earliestDate) }} to {{ date(defaults()?.latestDate) }}.
+            </p>
+          }
+        </fieldset>
+
+        <fieldset class="group">
+          <legend>Money and exits</legend>
+          <div class="field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Initial capital (₹)</mat-label>
+              <input matInput inputmode="decimal" autocomplete="off" [value]="d.initialCapital" (input)="set('initialCapital', $any($event.target).value)" />
+            </mat-form-field>
+            @if (problem('initialCapital')) {
+              <p class="field__error">{{ problem('initialCapital') }}</p>
+            }
+          </div>
+          <div class="field field--number">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Positions at once</mat-label>
+              <input matInput inputmode="numeric" autocomplete="off" [value]="d.maxPositions" (input)="set('maxPositions', $any($event.target).value)" />
+            </mat-form-field>
+            @if (problem('maxPositions')) {
+              <p class="field__error">{{ problem('maxPositions') }}</p>
+            }
+          </div>
+          <div class="field field--number">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Stop loss (%)</mat-label>
+              <input matInput inputmode="decimal" autocomplete="off" placeholder="None" [value]="d.stopLossPercent" (input)="set('stopLossPercent', $any($event.target).value)" />
+            </mat-form-field>
+            @if (problem('stopLossPercent')) {
+              <p class="field__error">{{ problem('stopLossPercent') }}</p>
+            }
+          </div>
+          <div class="field field--number">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Target (%)</mat-label>
+              <input matInput inputmode="decimal" autocomplete="off" placeholder="None" [value]="d.targetPercent" (input)="set('targetPercent', $any($event.target).value)" />
+            </mat-form-field>
+            @if (problem('targetPercent')) {
+              <p class="field__error">{{ problem('targetPercent') }}</p>
+            }
+          </div>
+          <div class="field field--number">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Longest hold (days)</mat-label>
+              <input matInput inputmode="numeric" autocomplete="off" [value]="d.maxHoldingDays" (input)="set('maxHoldingDays', $any($event.target).value)" />
+            </mat-form-field>
+            @if (problem('maxHoldingDays')) {
+              <p class="field__error">{{ problem('maxHoldingDays') }}</p>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend>Costs per order</legend>
+          <div class="field field--number">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Brokerage (%)</mat-label>
+              <input matInput inputmode="decimal" autocomplete="off" [value]="d.brokeragePercent" (input)="set('brokeragePercent', $any($event.target).value)" />
+            </mat-form-field>
+            @if (problem('brokeragePercent')) {
+              <p class="field__error">{{ problem('brokeragePercent') }}</p>
+            }
+          </div>
+          <div class="field field--number">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Taxes (%)</mat-label>
+              <input matInput inputmode="decimal" autocomplete="off" [value]="d.taxesPercent" (input)="set('taxesPercent', $any($event.target).value)" />
+            </mat-form-field>
+            @if (problem('taxesPercent')) {
+              <p class="field__error">{{ problem('taxesPercent') }}</p>
+            }
+          </div>
+          <div class="field field--number">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Slippage (%)</mat-label>
+              <input matInput inputmode="decimal" autocomplete="off" [value]="d.slippagePercent" (input)="set('slippagePercent', $any($event.target).value)" />
+            </mat-form-field>
+            @if (problem('slippagePercent')) {
+              <p class="field__error">{{ problem('slippagePercent') }}</p>
+            }
+          </div>
+          <p class="group__note">
+            Your own broker's rates belong here; the starting values are placeholders, not a quote.
+          </p>
+        </fieldset>
+
+        <div class="setup__submit">
+          <button matButton="filled" type="submit" [disabled]="running()">
+            {{ running() ? 'Running…' : 'Run backtest' }}
+          </button>
+          @if (runError()) {
+            <p class="setup__error" role="alert">{{ runError() }}</p>
+          }
+        </div>
+        <div class="progress">
+          @if (running()) {
+            <mat-progress-bar mode="indeterminate" aria-label="Running the backtest" />
+          }
+        </div>
+      </form>
+      <details class="rules">
+        <summary>How the simulation trades</summary>
+        <ul>
+          @for (rule of defaults()?.rules ?? []; track rule) {
+            <li>{{ rule }}</li>
+          }
+        </ul>
+      </details>
+    }
+  </section>
+
+  @if (resultLoading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading the result" />
+  }
+  @if (resultError()) {
+    <section class="panel state" role="alert">
+      <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+      <p>{{ resultError() }}</p>
+    </section>
+  }
+
+  @if (result(); as r) {
+    @let m = r.metrics;
+    <section class="panel result" aria-labelledby="result-title">
+      <div class="panel__head panel__head--row">
+        <div>
+          <h2 id="result-title">{{ r.strategyName }}: {{ date(r.from) }} to {{ date(r.to) }}</h2>
+          <p class="result__rule">{{ r.entryRule }}</p>
+          <p class="result__rule">
+            Exits: {{ exits() }}. {{ rupees(r.parameters.initialCapital) }} in {{ r.parameters.maxPositions }}
+            equal {{ r.parameters.maxPositions === 1 ? 'position' : 'positions' }}.
+            {{ r.symbols.length ? 'Stocks: ' + r.symbols.join(', ') + '.' : r.stocksTested + ' stocks tested.' }}
+          </p>
+        </div>
+        <button matButton="outlined" type="button" (click)="reuse()">Use these settings</button>
+      </div>
+      <p class="caution">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <span>
+          Simulated on {{ r.sampleData ? 'generated sample prices, not real market data' : 'historical prices' }},
+          under the rules and costs stated here. It shows what would have happened, not what will.
+        </span>
+      </p>
+    </section>
+
+    <section class="tiles tabular" aria-label="Figures of the result">
+      <div class="panel tile">
+        <h3>Net profit or loss</h3>
+        <p class="tile__value delta" [attr.data-direction]="dir(m.netPnl)">{{ signed(m.netPnl) }}</p>
+        <p class="tile__note">{{ signedPercent(m.totalReturnPercent) }} on the capital · ends at {{ rupees(m.finalEquity) }}</p>
+      </div>
+      <div class="panel tile">
+        <h3>Trades</h3>
+        <p class="tile__value">{{ whole(m.totalTrades) }}</p>
+        <p class="tile__note">{{ m.winningTrades }} won · {{ m.losingTrades }} lost · win rate {{ percent(m.winRatePercent) }}</p>
+      </div>
+      <div class="panel tile">
+        <h3>Largest drawdown</h3>
+        <p class="tile__value">{{ percent(m.maxDrawdownPercent) }}</p>
+        <p class="tile__note">{{ rupees(m.maxDrawdownAmount) }} from a peak to the low after it</p>
+      </div>
+      <div class="panel tile">
+        <h3>Average per trade</h3>
+        <p class="tile__value delta" [attr.data-direction]="dir(m.averagePnl)">{{ signed(m.averagePnl) }}</p>
+        <p class="tile__note">Average win {{ signed(m.averageWin) }} · average loss {{ signed(m.averageLoss) }}</p>
+      </div>
+      <div class="panel tile">
+        <h3>Reward to risk</h3>
+        <p class="tile__value">{{ ratio(m.riskReward) }}</p>
+        <p class="tile__note">Average win ÷ average loss · profit factor {{ ratio(m.profitFactor) }}</p>
+      </div>
+      <div class="panel tile">
+        <h3>Costs paid</h3>
+        <p class="tile__value">{{ rupees(m.totalCosts) }}</p>
+        <p class="tile__note">Brokerage and taxes; slippage is in the prices</p>
+      </div>
+      <div class="panel tile">
+        <h3>Signals</h3>
+        <p class="tile__value">{{ whole(r.signals) }}</p>
+        <p class="tile__note">{{ whole(r.signalsNotTaken) }} not taken: no free position, or already held</p>
+      </div>
+      <div class="panel tile">
+        <h3>Average hold</h3>
+        <p class="tile__value">{{ m.averageHoldingDays === null || m.averageHoldingDays === undefined ? '—' : ratio(m.averageHoldingDays) }}</p>
+        <p class="tile__note">Trading days, the entry day counted</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="equity-title">
+      <div class="panel__head">
+        <h2 id="equity-title">Equity at each day's close</h2>
+      </div>
+      <sp-equity-chart [points]="r.equityCurve" [initialCapital]="r.parameters.initialCapital" />
+    </section>
+
+    <section class="panel" aria-labelledby="trades-title">
+      <div class="panel__head">
+        <h2 id="trades-title">Simulated trades</h2>
+      </div>
+      @if (tradesError()) {
+        <div class="state" role="alert">
+          <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+          <p>{{ tradesError() }}</p>
+          <button matButton="outlined" (click)="loadTrades(0)">Try again</button>
+        </div>
+      } @else if (trades(); as page) {
+        @if (page.items.length === 0) {
+          <div class="state">
+            <mat-icon aria-hidden="true">inbox</mat-icon>
+            <p>The strategy gave no trade in this period.</p>
+            <p class="state__hint">Try a longer period, or a strategy with looser conditions.</p>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="plain tabular">
+              <thead>
+                <tr>
+                  <th scope="col">Stock</th>
+                  <th scope="col">Signal</th>
+                  <th scope="col">Bought</th>
+                  <th scope="col">Sold</th>
+                  <th scope="col" class="number">Shares</th>
+                  <th scope="col">Exit</th>
+                  <th scope="col" class="number">Days</th>
+                  <th scope="col" class="number">Costs</th>
+                  <th scope="col" class="number">Net result</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (t of page.items; track t.sequence) {
+                  <tr>
+                    <th scope="row">
+                      <a class="stock-link" [routerLink]="['/stocks', t.symbol]">{{ t.symbol }}</a>
+                      <span class="sub">{{ t.stockName }}</span>
+                    </th>
+                    <td class="nowrap">{{ date(t.signalDate) }}</td>
+                    <td class="nowrap">{{ date(t.entryDate) }}<span class="sub">at {{ price(t.entryPrice) }}</span></td>
+                    <td class="nowrap">{{ date(t.exitDate) }}<span class="sub">at {{ price(t.exitPrice) }}</span></td>
+                    <td class="number">{{ whole(t.quantity) }}</td>
+                    <td>{{ t.exitReasonLabel }}</td>
+                    <td class="number">{{ t.holdingDays }}</td>
+                    <td class="number">{{ price(t.costs) }}</td>
+                    <td class="number">
+                      <span class="delta" [attr.data-direction]="dir(t.netPnl)">{{ signed(t.netPnl) }}</span>
+                      <span class="sub">{{ signedPercent(t.returnPercent) }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (page.meta.totalElements > tradesPageSize) {
+            <mat-paginator
+              [length]="page.meta.totalElements"
+              [pageIndex]="page.meta.page"
+              [pageSize]="tradesPageSize"
+              hidePageSize
+              showFirstLastButtons
+              aria-label="Pages of trades"
+              (page)="changeTradesPage($event)"
+            />
+          }
+        }
+      } @else {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading trades" />
+      }
+    </section>
+  }
+
+  <section class="panel" aria-labelledby="results-title">
+    <div class="panel__head">
+      <h2 id="results-title">Your results</h2>
+    </div>
+    @if (resultsError()) {
+      <div class="state" role="alert">
+        <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+        <p>{{ resultsError() }}</p>
+        <button matButton="outlined" (click)="loadResults(0)">Try again</button>
+      </div>
+    } @else if (results(); as page) {
+      @if (page.items.length === 0) {
+        <div class="state">
+          <mat-icon aria-hidden="true">history</mat-icon>
+          <p>No backtest has been run yet.</p>
+          <p class="state__hint">Each run is kept here, up to {{ defaults()?.maxStoredResults }} results.</p>
+        </div>
+      } @else {
+        <div class="table-scroll">
+          <table class="plain tabular">
+            <thead>
+              <tr>
+                <th scope="col">Strategy</th>
+                <th scope="col">Period</th>
+                <th scope="col" class="number">Trades</th>
+                <th scope="col" class="number">Win rate</th>
+                <th scope="col" class="number">Net result</th>
+                <th scope="col" class="number">Drawdown</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of page.items; track s.id) {
+                <tr [class.current]="result()?.id === s.id">
+                  <th scope="row">
+                    {{ s.strategyName }}
+                    @if (s.sampleData) {
+                      <span class="sub">Sample data</span>
+                    }
+                  </th>
+                  <td class="nowrap">{{ date(s.from) }} to {{ date(s.to) }}</td>
+                  <td class="number">{{ whole(s.totalTrades) }}</td>
+                  <td class="number">{{ percent(s.winRatePercent) }}</td>
+                  <td class="number">
+                    <span class="delta" [attr.data-direction]="dir(s.netPnl)">{{ signed(s.netPnl) }}</span>
+                    <span class="sub">{{ signedPercent(s.totalReturnPercent) }}</span>
+                  </td>
+                  <td class="number">{{ percent(s.maxDrawdownPercent) }}</td>
+                  <td class="number actions">
+                    @if (removing() === s.id) {
+                      <span class="confirm">Delete this result?</span>
+                      <button matButton (click)="remove(s.id)">Delete</button>
+                      <button matButton (click)="removing.set(null)">Keep</button>
+                    } @else {
+                      <button matButton (click)="open(s.id)" [disabled]="result()?.id === s.id">
+                        {{ result()?.id === s.id ? 'Shown' : 'Open' }}
+                      </button>
+                      <button
+                        matIconButton
+                        class="small"
+                        matTooltip="Delete"
+                        [attr.aria-label]="'Delete the result of ' + s.strategyName + ', ' + date(s.from) + ' to ' + date(s.to)"
+                        (click)="removing.set(s.id)"
+                      >
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (page.meta.totalElements > resultsPageSize) {
+          <mat-paginator
+            [length]="page.meta.totalElements"
+            [pageIndex]="page.meta.page"
+            [pageSize]="resultsPageSize"
+            hidePageSize
+            showFirstLastButtons
+            aria-label="Pages of results"
+            (page)="changeResultsPage($event)"
+          />
+        }
+      }
+    } @else {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading results" />
+    }
+  </section>
+}

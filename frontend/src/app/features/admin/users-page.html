@@ -1,0 +1,97 @@
+<header class="page-header">
+  <h1>Users</h1>
+  <p>Everyone registered on StockPulse. A disabled user cannot sign in.</p>
+</header>
+
+<section class="panel">
+  <div class="toolbar">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+      <mat-label>Search by email or name</mat-label>
+      <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+      <input matInput type="search" [formControl]="search" maxlength="100" />
+    </mat-form-field>
+  </div>
+
+  <div class="progress">
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading users" />
+    }
+  </div>
+
+  @if (errorMessage()) {
+    <div class="state" role="alert">
+      <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+      <p>{{ errorMessage() }}</p>
+      <button matButton="outlined" (click)="retry()">Try again</button>
+    </div>
+  } @else {
+    <div class="table-scroll">
+      <table mat-table [dataSource]="users()" aria-label="Users">
+        <ng-container matColumnDef="email">
+          <th mat-header-cell *matHeaderCellDef>Email</th>
+          <td mat-cell *matCellDef="let user">{{ user.email }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="fullName">
+          <th mat-header-cell *matHeaderCellDef>Name</th>
+          <td mat-cell *matCellDef="let user">{{ user.fullName }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="role">
+          <th mat-header-cell *matHeaderCellDef>Role</th>
+          <td mat-cell *matCellDef="let user">{{ user.roles.includes('ADMIN') ? 'Administrator' : 'User' }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="lastLoginAt">
+          <th mat-header-cell *matHeaderCellDef>Last sign-in</th>
+          <td mat-cell *matCellDef="let user" class="tabular">
+            {{ user.lastLoginAt ? (user.lastLoginAt | date: 'd MMM y, HH:mm') : 'Never' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let user">
+            <span class="status" [class.status--off]="!user.enabled">{{ user.enabled ? 'Active' : 'Disabled' }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef><span class="visually-hidden">Actions</span></th>
+          <td mat-cell *matCellDef="let user" class="actions">
+            @if (user.id === currentUserId) {
+              <span class="you">You</span>
+            } @else {
+              <button
+                matButton
+                [disabled]="updatingId() === user.id"
+                [attr.aria-label]="(user.enabled ? 'Disable ' : 'Enable ') + user.email"
+                (click)="setEnabled(user, !user.enabled)"
+              >
+                {{ user.enabled ? 'Disable' : 'Enable' }}
+              </button>
+            }
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="columns.length">
+            {{ loading() ? 'Loading…' : search.value.trim() ? 'No users match your search.' : 'No users yet.' }}
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="pageIndex()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="pageSizes"
+      showFirstLastButtons
+      aria-label="Users pages"
+      (page)="onPage($event)"
+    />
+  }
+</section>

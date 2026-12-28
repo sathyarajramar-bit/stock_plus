@@ -1,0 +1,84 @@
+// A card holding a toolbar, a data table and its paginator, with the loading,
+// empty and error states that go with them. Used by every list screen.
+
+.panel {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  background: var(--sp-card-bg);
+  overflow: hidden;
+}
+
+.toolbar {
+  padding: 16px 16px 12px;
+}
+
+// Reserves the bar's height so the table does not jump when loading starts and ends.
+.progress {
+  height: 4px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  background: transparent;
+}
+
+th.mat-mdc-header-cell {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+  white-space: nowrap;
+}
+
+// Figures are right-aligned so their digits line up down the column.
+th.number,
+td.number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+// A gain or a loss. The sign in the text says which; the colour repeats it.
+.delta[data-direction='up'] {
+  color: var(--sp-gain);
+}
+
+.delta[data-direction='down'] {
+  color: var(--sp-loss);
+}
+
+.empty {
+  padding: 32px 16px;
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+
+  p {
+    margin: 0;
+    color: var(--mat-sys-on-surface);
+  }
+
+  .state__hint {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+
+  .state__icon--error {
+    color: var(--mat-sys-error);
+  }
+}
+
+mat-paginator {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  background: transparent;
+}

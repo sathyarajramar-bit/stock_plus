@@ -1,0 +1,120 @@
+@use '../../shared/styles/data-panel';
+
+.panel {
+  margin-bottom: 16px;
+}
+
+.panel__head {
+  padding: 14px 16px 10px;
+}
+
+h2 {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+}
+
+.note {
+  max-width: 70ch;
+  margin: 4px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  line-height: 1.5;
+}
+
+.run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 16px;
+}
+
+.run__action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.strategies {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .strategies__name {
+    font: var(--mat-sys-title-small);
+  }
+
+  .note {
+    margin-top: 2px;
+  }
+}
+
+table {
+  min-width: 900px;
+}
+
+td.mat-mdc-cell {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.sub {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.error {
+  max-width: 40ch;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+// The icon and the word carry the state; the colour repeats it.
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  &[data-status='SUCCESS'] mat-icon {
+    color: var(--sp-gain);
+  }
+
+  &[data-status='PARTIAL'] mat-icon {
+    color: var(--sp-notice-text);
+  }
+
+  &[data-status='FAILED'] mat-icon {
+    color: var(--mat-sys-error);
+  }
+
+  &[data-status='RUNNING'] mat-icon {
+    color: var(--mat-sys-primary);
+  }
+}

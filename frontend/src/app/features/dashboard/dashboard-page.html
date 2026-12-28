@@ -1,0 +1,266 @@
+<header class="page-header page-header--with-badge">
+  <div>
+    <h1>Dashboard</h1>
+    @if (dashboard()?.tradeDate) {
+      <p>{{ dashboard()?.exchange }} · {{ date(dashboard()?.tradeDate) }} · end-of-day prices</p>
+    } @else {
+      <p>The latest trading day at a glance.</p>
+    }
+  </div>
+  <div class="header-side">
+    <span class="live" [attr.data-on]="liveConnected()" role="status">
+      <mat-icon aria-hidden="true">{{ liveConnected() ? 'sensors' : 'sensors_off' }}</mat-icon>
+      {{ liveConnected() ? 'Updates automatically' : 'Automatic updates off' }}
+    </span>
+    @if (dashboard()?.sampleData) {
+      <sp-sample-data-badge />
+    }
+  </div>
+</header>
+
+<div class="progress">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading the dashboard" />
+  }
+</div>
+
+@if (errorMessage() && !dashboard()) {
+  <section class="panel state" role="alert">
+    <mat-icon class="state__icon--error" aria-hidden="true">error</mat-icon>
+    <p>{{ errorMessage() }}</p>
+    <button matButton="outlined" (click)="retry()">Try again</button>
+  </section>
+} @else if (dashboard(); as d) {
+  @if (errorMessage()) {
+    <p class="stale" role="alert">
+      The dashboard could not be refreshed: {{ errorMessage() }}
+      <button matButton (click)="retry()">Try again</button>
+    </p>
+  }
+
+  @if (!d.tradeDate) {
+    <section class="panel state">
+      <mat-icon aria-hidden="true">database</mat-icon>
+      <p>No prices have been loaded yet.</p>
+      <p class="state__hint">An administrator starts the first sync under Market data.</p>
+    </section>
+  } @else {
+    <section class="tiles" aria-label="Summary">
+      <div class="panel tile">
+        <h2>Stocks that moved</h2>
+        <p class="tile__value tabular">
+          {{ d.breadth.advancing }} <span class="tile__unit">up</span> · {{ d.breadth.declining }}
+          <span class="tile__unit">down</span>
+        </p>
+        @if (shares(); as s) {
+          <div class="breadth" aria-hidden="true">
+            <span class="breadth__up" [style.flex-grow]="s.advancing"></span>
+            <span class="breadth__flat" [style.flex-grow]="s.unchanged"></span>
+            <span class="breadth__down" [style.flex-grow]="s.declining"></span>
+          </div>
+        }
+        <p class="tile__note tabular">
+          {{ d.breadth.unchanged }} unchanged · {{ d.stocksTracked }} stocks tracked@if (d.breadth.withoutChange) {
+            · {{ d.breadth.withoutChange }} new}
+        </p>
+      </div>
+
+      <a class="panel tile tile--link" routerLink="/scores">
+        <h2>Research scores</h2>
+        <p class="tile__value tabular">
+          {{ count('STRONG_CANDIDATE') + count('POTENTIAL_CANDIDATE') }}
+          <span class="tile__unit">of {{ scored() }} at 60 or above</span>
+        </p>
+        <p class="tile__note tabular">
+          {{ count('STRONG_CANDIDATE') }} Strong Candidate · {{ count('POTENTIAL_CANDIDATE') }} Potential Candidate
+        </p>
+      </a>
+
+      <a class="panel tile tile--link" routerLink="/patterns">
+        <h2>Candlestick patterns</h2>
+        <p class="tile__value tabular">{{ patternsTotal() }} <span class="tile__unit">completed on the day</span></p>
+        <p class="tile__note tabular">
+          {{ d.patterns.bullish }} bullish reading · {{ d.patterns.bearish }} bearish · {{ d.patterns.neutral }} neutral
+        </p>
+      </a>
+
+      <a class="panel tile tile--link" routerLink="/research">
+        <h2>Research watchlists</h2>
+        <p class="tile__value tabular">
+          {{ listed() }} <span class="tile__unit">{{ listed() === 1 ? 'entry' : 'entries' }}</span>
+        </p>
+        <p class="tile__note tabular">across {{ d.watchlists.length }} strategies</p>
+      </a>
+    </section>
+
+    <div class="columns">
+      <section class="panel" aria-labelledby="sectors-title">
+        <div class="panel__head">
+          <h2 id="sectors-title">Sectors</h2>
+          <span class="panel__note">Average change of the sector’s stocks</span>
+        </div>
+        @if (bars().length) {
+          <ul class="sectors">
+            @for (bar of bars(); track bar.sector) {
+              <li [matTooltip]="bar.tooltip" matTooltipPosition="above" tabindex="0">
+                <span class="sectors__name">{{ bar.sector }}</span>
+                <span class="sectors__plot" aria-hidden="true">
+                  <span class="sectors__half sectors__half--down">
+                    @if (bar.side === 'down') {
+                      <span class="sectors__bar" [style.width.%]="bar.length"></span>
+                    }
+                  </span>
+                  <span class="sectors__half sectors__half--up">
+                    @if (bar.side === 'up') {
+                      <span class="sectors__bar" [style.width.%]="bar.length"></span>
+                    }
+                  </span>
+                </span>
+                <span class="sectors__value tabular">{{ percent(bar.averageChangePercent) }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="none">No sector has a change to show.</p>
+        }
+      </section>
+
+      <section class="panel" aria-labelledby="scores-title">
+        <div class="panel__head">
+          <h2 id="scores-title">Research scores</h2>
+          <a class="panel__note" routerLink="/scores">All scores</a>
+        </div>
+        @if (scored()) {
+          <ul class="classes">
+            @for (each of classifications; track each) {
+              <li>
+                <span class="classes__name">
+                  <mat-icon aria-hidden="true">{{ view(each).icon }}</mat-icon>
+                  {{ view(each).label }}
+                </span>
+                <span class="classes__track" aria-hidden="true">
+                  <span class="classes__bar" [style.width.%]="share(each)"></span>
+                </span>
+                <span class="classes__count tabular">{{ count(each) }}</span>
+              </li>
+            }
+          </ul>
+          <h3>Highest scores</h3>
+          <ol class="top">
+            @for (item of d.scores.top; track item.symbol) {
+              <li>
+                <a [routerLink]="['/stocks', item.symbol]">{{ item.symbol }}</a>
+                <span class="top__name">{{ item.stockName }}</span>
+                <span class="top__score tabular">{{ score(item.score) }}</span>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="none">No stock has a score yet.</p>
+        }
+      </section>
+    </div>
+
+    <div class="movers">
+      @for (list of moverLists(); track list.id) {
+        <section class="panel" [attr.aria-labelledby]="list.id + '-title'">
+          <div class="panel__head">
+            <h2 [id]="list.id + '-title'">{{ list.title }}</h2>
+          </div>
+          @if (list.rows.length) {
+            <table class="mover-table">
+              <thead>
+                <tr>
+                  <th scope="col">Stock</th>
+                  <th scope="col" class="number">Close (₹)</th>
+                  <th scope="col" class="number">{{ list.byVolume ? 'Volume' : 'Change' }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of list.rows; track row.symbol) {
+                  <tr>
+                    <th scope="row">
+                      <a [routerLink]="['/stocks', row.symbol]">{{ row.symbol }}</a>
+                      <span class="sub">{{ row.name }}</span>
+                    </th>
+                    <td class="number tabular">{{ price(row.close) }}</td>
+                    <td class="number tabular">
+                      @if (list.byVolume) {
+                        {{ volume(row.volume) }}
+                        <span class="sub delta" [attr.data-direction]="dir(row.changePercent)">
+                          {{ percent(row.changePercent) }}
+                        </span>
+                      } @else {
+                        <span class="delta" [attr.data-direction]="dir(row.changePercent)">
+                          {{ percent(row.changePercent) }}
+                        </span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="none">{{ list.empty }}</p>
+          }
+        </section>
+      }
+    </div>
+
+    <section class="panel" aria-labelledby="lists-title">
+      <div class="panel__head">
+        <h2 id="lists-title">Research watchlists</h2>
+        <a class="panel__note" routerLink="/research">Open the lists</a>
+      </div>
+      @if (d.watchlists.length) {
+        <ul class="lists">
+          @for (list of d.watchlists; track list.strategyId) {
+            <li>
+              <p class="lists__name">{{ list.strategyName }}</p>
+              @if (!list.tradeDate) {
+                <p class="lists__note">Not analysed yet</p>
+              } @else if (list.stocksSelected === 0) {
+                <p class="lists__note">No stock qualified on {{ date(list.tradeDate) }}</p>
+              } @else {
+                <p class="lists__note tabular">
+                  {{ list.stocksSelected }} {{ list.stocksSelected === 1 ? 'stock' : 'stocks' }} on
+                  {{ date(list.tradeDate) }}
+                </p>
+                <p class="lists__symbols">
+                  @for (symbol of list.symbols; track symbol) {
+                    <a [routerLink]="['/stocks', symbol]">{{ symbol }}</a>
+                  }
+                  @if (list.stocksSelected > list.symbols.length) {
+                    <span>+{{ list.stocksSelected - list.symbols.length }} more</span>
+                  }
+                </p>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="none">No strategy is switched on.</p>
+      }
+    </section>
+
+    <p class="status">
+      @if (d.dataStatus.lastSync; as sync) {
+        Market data last synced {{ sync.finishedAt ?? sync.startedAt | date: 'd MMM y, HH:mm' }}.
+      } @else {
+        Market data has not been synced yet.
+      }
+      @if (d.dataStatus.lastAnalysis; as analysis) {
+        Last analysis {{ analysis.finishedAt ?? analysis.startedAt | date: 'd MMM y, HH:mm' }}.
+      }
+      @if (refreshedAt(); as at) {
+        This page refreshed itself at {{ at | date: 'HH:mm:ss' }}.
+      }
+    </p>
+  }
+}
+
+<p class="footnote">
+  These figures describe the stocks StockPulse tracks, not the market as a whole, and are not an index. Prices are
+  end-of-day. Scores, patterns and watchlists are research aids; nothing here is a forecast or a recommendation to
+  buy or sell.
+</p>
